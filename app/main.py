@@ -5,10 +5,12 @@ import os
 import pathlib
 import re
 from contextlib import asynccontextmanager
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Literal
+from urllib.parse import quote
+from xml.sax.saxutils import escape
 
-from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.staticfiles import StaticFiles
 from psycopg import sql
 from psycopg.rows import dict_row
@@ -109,10 +111,10 @@ def search(response: Response,
            org: str | None = Query(None, min_length=3, max_length=100),
            since: datetime | None = None,
            sort: Literal["newest", "closing", "value", "awarded", "updated"] = "newest",
-           page: int = Query(1, ge=1, le=200), size: int = Query(25, ge=1, le=100)):
+           page: int = Query(1, ge=1, le=200), size: int = Query(25, ge=1, le=100),
+           format: Literal["json", "atom"] = "json", request: Request = None):
     where, params = where_clause(q, source, state, category, status, min_value, max_value, published_from,
                                  published_to, winner, org, since)
-    # Open tenders sorted by closing: soonest deadline first. Others "closing" makes little sense, so newest.
     order = sql.SQL(ORDER[sort])
     with ws.connection() as c:
         rows = c.execute(sql.SQL("SELECT {} FROM op.tenders WHERE {} ORDER BY {} LIMIT %s OFFSET %s").format(
@@ -120,8 +122,28 @@ def search(response: Response,
         # Exact counts of millions of rows are slow; the count stops at COUNT_CAP and the UI shows "10,000+".
         total = c.execute(sql.SQL("SELECT count(*) AS n FROM (SELECT 1 FROM op.tenders WHERE {} LIMIT %s) x").format(
             where), params + [COUNT_CAP + 1]).fetchone()["n"]
+    if format == "atom":
+        return atom(rows, str(request.url), str(request.base_url))
     response.headers["Cache-Control"] = "public, max-age=60"
     return {"total": min(total, COUNT_CAP), "capped": total > COUNT_CAP, "page": page, "size": size, "rows": rows}
+
+
+def atom(rows, self_url, base):
+    """Atom feed of one search: a feed reader shows new tenders of that search as the sync brings them in."""
+    def entry(t):
+        value = t["award_value"] or t["estimate"]
+        summary = "; ".join(x for x in [t["org"], t["location"], value and f"Rs {value:,}",
+                                         t["closing"] and f"bids close {t['closing']:%d %b %Y %H:%M}"] if x)
+        return (f"<entry><id>urn:openprocure:{escape(t['source'])}:{escape(t['tender_id'])}</id>"
+                f"<title>{escape(t['title'] or t['tender_id'])}</title>"
+                f"<updated>{(t['scraped_at'] or datetime.now(timezone.utc)).isoformat()}</updated>"
+                f"<link href=\"{escape(base)}?q={quote(t['tender_id'])}\"/>"
+                f"<summary>{escape(summary)}</summary></entry>")
+    updated = max((t["scraped_at"] for t in rows if t["scraped_at"]), default=datetime.now(timezone.utc))
+    xml = (f'<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom">'
+           f"<id>{escape(self_url)}</id><title>OpenProcure search</title><updated>{updated.isoformat()}</updated>"
+           f'<link rel="self" href="{escape(self_url)}"/>{"".join(entry(t) for t in rows)}</feed>')
+    return Response(xml, media_type="application/atom+xml", headers={"Cache-Control": "public, max-age=300"})
 
 
 DETAIL_FIELDS = ["tender_fee", "emd_fee_type", "period_of_work_days", "bid_validity_days", "pre_bid_meeting_date",
