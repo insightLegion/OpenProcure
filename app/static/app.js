@@ -69,6 +69,7 @@ function stateToForm(s) {
 // ---- search ------------------------------------------------------------------------------------------------------
 async function run() {
   const s = readUrl();
+  document.body.classList.toggle("home", !location.search);
   stateToForm(s);
   renderQuick(s);
   const p = new URLSearchParams();
@@ -81,6 +82,7 @@ async function run() {
   $("#feed").href = `/api/search?${fp}`;
   $("#count").textContent = "Searching";
   $("#list").setAttribute("aria-busy", "true");
+  $("#list").classList.add("busy"); $("#bar").classList.add("busy");
   let data;
   try {
     const r = await fetch(`/api/search?${p}`);
@@ -90,10 +92,10 @@ async function run() {
     $("#count").textContent = "Search failed";
     $("#list").innerHTML = `<li class="empty">The search did not run: ${esc(e.message)}. Change the filters and try again.</li>`;
     return;
-  } finally { $("#list").removeAttribute("aria-busy"); }
+  } finally { $("#list").removeAttribute("aria-busy"); $("#list").classList.remove("busy"); $("#bar").classList.remove("busy"); }
   const n = data.total.toLocaleString("en-IN") + (data.capped ? "+" : "");
   $("#count").textContent = `${n} ${data.total === 1 ? "tender" : "tenders"}`;
-  $("#list").innerHTML = data.rows.length ? data.rows.map(row).join("")
+  $("#list").innerHTML = data.rows.length ? data.rows.map((t, i) => row(t, i, s.q)).join("")
     : `<li class="empty">No tenders match. Remove a filter or use fewer words.</li>`;
   if (data.total === 1 && data.rows[0].tender_id === s.q.trim()) openDetail(data.rows[0].source, data.rows[0].tender_id);
   const page = data.page, last = Math.ceil(data.total / data.size);
@@ -102,11 +104,19 @@ async function run() {
   $("#pageinfo").textContent = data.total ? `Page ${page} of ${Math.min(last, 200).toLocaleString("en-IN")}${data.capped ? "+" : ""}` : "";
 }
 
-function row(t) {
+// Title with the searched words marked; the text is escaped piece by piece, so a match never splits an entity.
+function highlight(text, q) {
+  const words = (q || "").toLowerCase().match(/[\p{L}\p{N}]+/gu);
+  if (!words || /^\d{4}_|^GEM\//i.test(q.trim())) return esc(text);
+  const re = new RegExp(`((?<![\\p{L}\\p{N}])(?:${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})[\\p{L}\\p{N}]*)`, "giu");
+  return text.split(re).map((p, i) => i % 2 ? `<mark>${esc(p)}</mark>` : esc(p)).join("");
+}
+
+function row(t, i = 0, q = "") {
   const value = t.award_value ? `${rupees(t.award_value)}<small>${t.source === "gem" ? "L1 offer" : "awarded"}</small>` : t.estimate ? `${rupees(t.estimate)}<small>estimate</small>` : "";
   const meta = [portal(t.source), t.location, t.category, t.published && `Published ${fmtDate(t.published)}`, t.source === "gem" ? t.ref_no : t.tender_id].filter(Boolean);
-  return `<li class="row" data-src="${esc(t.source)}" data-id="${esc(t.tender_id)}">
-    <h2><a href="#" data-open>${esc(t.title || "Untitled tender")}</a></h2>
+  return `<li class="row" style="--i:${i}" data-src="${esc(t.source)}" data-id="${esc(t.tender_id)}">
+    <h3><a href="#" data-open>${highlight(t.title || "Untitled tender", q)}</a></h3>
     <div class="buyer">${esc(t.org || "")}</div>
     <div class="meta">${meta.map((m) => `<span>${esc(m)}</span>`).join("")}</div>
     <div class="side"><div class="amount">${value}</div>${stamp(t)}</div>
@@ -182,8 +192,11 @@ async function loadMeta(first) {
   const m = await (await fetch("/api/meta")).json();
   if (!first && meta && m.synced_at !== meta.synced_at && m.tenders !== meta.tenders) $("#banner").hidden = false;
   meta = m;
-  $("#sync").textContent = m.synced_at ? `${m.tenders.toLocaleString("en-IN")} tenders, ${m.open_now.toLocaleString("en-IN")} open. Synced ${ago(m.synced_at)}` : "";
+  $("#sync").textContent = m.synced_at ? `Synced ${ago(m.synced_at)}. ${m.open_now.toLocaleString("en-IN")} tenders open now.` : "Not synced yet";
+  $(".live").classList.toggle("idle", !m.synced_at || Date.now() - new Date(m.synced_at) > 6 * 36e5);
   if (!first) return;
+  $("#n-portals").textContent = m.sources.length;
+  countUp(m.tenders);
   const states = {};
   for (const s of m.sources) states[s.state] = (states[s.state] || 0) + Number(s.tenders || 0);
   const opt = (v, label, n) => `<option value="${esc(v)}">${esc(label)} (${Number(n).toLocaleString("en-IN")})</option>`;
@@ -223,3 +236,61 @@ if (matchMedia("(max-width: 860px)").matches) $("#filters-box").open = false;
 
 loadMeta(true).then(run);
 setInterval(() => loadMeta(false), 60000);
+
+// ---- the look: theme switch, hero words, counter, register ---------------------------------------------------------
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function paintMode() {
+  for (const b of document.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", b.dataset.mode === document.documentElement.dataset.theme);
+}
+document.querySelector(".mode").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-mode]"); if (!b || b.dataset.mode === document.documentElement.dataset.theme) return;
+  const flip = () => { document.documentElement.dataset.theme = b.dataset.mode; localStorage.setItem("op-theme", b.dataset.mode); paintMode(); };
+  if (still || !document.startViewTransition) return flip();
+  // ink spreads from the button that was pressed
+  const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const end = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  document.startViewTransition(flip).ready.then(() => document.documentElement.animate(
+    { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`] },
+    { duration: 520, easing: "cubic-bezier(.23,1,.32,1)", pseudoElement: "::view-transition-new(root)" }));
+});
+paintMode();
+
+const h = $("#hero-title");
+h.innerHTML = h.textContent.split(" ").map((w, i) => `<span class="w" style="--i:${i}">${esc(w)}</span>`).join(" ");
+
+// 2,41,23,456 tenders -> "2.41 crore", counted up from zero
+function countUp(n) {
+  const [div, unit] = n >= 1e7 ? [1e7, "crore"] : n >= 1e5 ? [1e5, "lakh"] : [1, ""];
+  $("#n-unit").textContent = unit;
+  const show = (v) => { $("#n-big").textContent = (v / div).toLocaleString("en-IN", { minimumFractionDigits: div > 1 ? 2 : 0, maximumFractionDigits: div > 1 ? 2 : 0 }); };
+  if (still) return show(n);
+  const t0 = performance.now(), ms = 1600;
+  const step = (t) => { const p = Math.min(1, (t - t0) / ms); show(n * (1 - Math.pow(2, -10 * p))); if (p < 1) requestAnimationFrame(step); else show(n); };
+  requestAnimationFrame(step);
+}
+
+// The register: the latest tenders the sync read, one new line rolling in at the top every few seconds.
+let reg = [], regTimer = null;
+function tick(item) {
+  const age = item.published ? fmtDate(item.published) : "";
+  $("#ticker").insertAdjacentHTML("afterbegin", `<li data-src="${esc(item.source)}" data-id="${esc(item.tender_id)}">
+    <div class="tt">${esc(item.title || "Untitled tender")}</div>
+    <div class="tm"><span>${esc(portal(item.source))}${age ? `, ${esc(age)}` : ""}</span><b>${rupees(item.award_value || item.estimate)}</b></div></li>`);
+  const lis = $("#ticker").children;
+  while (lis.length > 6) lis[lis.length - 1].remove();
+}
+async function loadRegister() {
+  try { reg = (await (await fetch("/api/search?sort=updated&size=24")).json()).rows; } catch { return; }
+  $("#ticker").innerHTML = "";
+  reg.slice(0, 6).reverse().forEach(tick);
+  let k = 6;
+  clearInterval(regTimer);
+  if (!still && reg.length > 6) regTimer = setInterval(() => {
+    if (document.hidden || $(".register").matches(":hover") || !document.body.classList.contains("home")) return;
+    tick(reg[k++ % reg.length]);
+  }, 3800);
+}
+$("#ticker").addEventListener("click", (e) => { const li = e.target.closest("li"); if (li) openDetail(li.dataset.src, li.dataset.id); });
+loadRegister();
+
+addEventListener("scroll", () => $(".top").classList.toggle("scrolled", scrollY > 8), { passive: true });
