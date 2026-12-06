@@ -29,6 +29,7 @@
   <label>Value at least <select data-tok="min"><option value="">Any</option><option value="10l">₹10 lakh</option><option value="1cr">₹1 crore</option><option value="10cr">₹10 crore</option><option value="100cr">₹100 crore</option></select></label>
   <label>Sort <select data-tok="sort"><option value="">Newest</option><option value="closing">Closing soon</option><option value="value">Highest estimate</option><option value="awarded">Biggest award</option><option value="updated">Recently read</option></select></label>
   <button type="button" class="clear" id="clear">Clear</button>
+  <p id="fix" class="fix" hidden></p>
 </div>
 <main class="grid">
   <div class="tablewrap">
@@ -52,7 +53,7 @@
   <span id="status" aria-live="polite"></span>
   <span class="pg"><button type="button" id="prev">Previous</button><button type="button" id="next">Next</button></span>
   <details class="keys"><summary>Keyboard shortcuts</summary><p><kbd>/</kbd> search, <kbd>j</kbd> <kbd>k</kbd> move, <kbd>Enter</kbd> open, <kbd>n</kbd> <kbd>p</kbd> page, <kbd>Esc</kbd> close</p></details>
-  <nav class="designs" aria-label="Designs">Designs <a data-design href="../">A</a> <a data-design href="../b/">B</a> <a data-design href="./" aria-current="page">C</a></nav>
+  <nav class="designs" aria-label="Designs"></nav>
   <span class="credit">made by <a href="https://github.com/insightLegion">trideep</a></span>
 </footer>
 <script src="../core.js"></script>

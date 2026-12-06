@@ -80,6 +80,7 @@ async function run(append = false) {
     $("#count").textContent = "The search did not run"; $("#cards").innerHTML = `<li class="empty">${esc(e.message)}. Try fewer words.</li>`; return;
   }
   $("#count").textContent = `${data.total.toLocaleString("en-IN")}${data.capped ? "+" : ""} ${data.total === 1 ? "tender" : "tenders"}`;
+  if (!append) { $("#fix").innerHTML = OP.fixNote(data); $("#fix").hidden = !data.fixed; }
   const html = data.rows.map((t, i) => card(t, i)).join("");
   if (append) $("#cards").insertAdjacentHTML("beforeend", html);
   else $("#cards").innerHTML = html || `<li class="empty">Nothing matches. Use fewer words or remove a filter.</li>`;

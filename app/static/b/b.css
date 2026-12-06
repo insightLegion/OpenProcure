@@ -81,6 +81,8 @@ body.searched .start { display: none; }
 
 /* ---- results ---- */
 .results { margin-top: var(--s5); }
+.fix { margin: 0 0 var(--s3); font-size: 16px; color: var(--ink-2); }
+.fix b { color: var(--ink); }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-bottom: var(--s4); }
 .tools h2 { font: 700 22px var(--head); margin: 0 auto 0 0; }
 .tools select { max-width: 190px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 7px 10px; font-size: 15px; cursor: pointer; }

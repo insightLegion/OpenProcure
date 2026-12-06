@@ -5,3 +5,7 @@ __pycache__/
 *.log
 .pytest_cache/
 .remember/
+app/static/data/
+.impeccable/config.local.json
+.claude/settings.local.json
+.claude/skills/

@@ -1,6 +1,7 @@
 -- OpenProcure: one row per tender from every portal, in the workspace database (ws_<you>).
 -- Filled by etl/sync.py from scrape_hub (read-only). Safe to run again.
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE EXTENSION IF NOT EXISTS fuzzystrmatch;   -- levenshtein_less_equal, for spelling fixes
 CREATE SCHEMA IF NOT EXISTS op;
 
 CREATE TABLE IF NOT EXISTS op.tenders (
@@ -39,6 +40,10 @@ CREATE TABLE IF NOT EXISTS op.tenders (
 CREATE TABLE IF NOT EXISTS op.sources (
   source text PRIMARY KEY, label text, state text, tenders bigint, open_now bigint, latest timestamp, synced_at timestamptz
 );
+-- Words of the search index and their document counts, for spelling fixes ("raod" -> "road").
+-- Refilled once a day by etl/sync.py (refresh_words).
+CREATE TABLE IF NOT EXISTS op.words (word text PRIMARY KEY, n bigint);
+CREATE INDEX IF NOT EXISTS words_prefix ON op.words (word text_pattern_ops);
 CREATE TABLE IF NOT EXISTS op.sync_log (
   at timestamptz DEFAULT now(), source text, mode text, rows bigint, seconds numeric
 );

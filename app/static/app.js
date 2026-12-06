@@ -75,7 +75,8 @@ async function run() {
   } finally { $("#list").removeAttribute("aria-busy"); $("#list").classList.remove("busy"); $("#bar").classList.remove("busy"); }
   const n = data.total.toLocaleString("en-IN") + (data.capped ? "+" : "");
   $("#count").textContent = `${n} ${data.total === 1 ? "tender" : "tenders"}`;
-  $("#list").innerHTML = data.rows.length ? data.rows.map((t, i) => row(t, i, s.q)).join("")
+  $("#fix").innerHTML = OP.fixNote(data); $("#fix").hidden = !data.fixed;
+  $("#list").innerHTML = data.rows.length ? data.rows.map((t, i) => row(t, i, data.fixed?.to || s.q)).join("")
     : `<li class="empty">No tenders match. Remove a filter or use fewer words.</li>`;
   if (data.total === 1 && data.rows[0].tender_id === s.q.trim()) openDetail(data.rows[0].source, data.rows[0].tender_id);
   const page = data.page, last = Math.ceil(data.total / data.size);

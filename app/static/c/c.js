@@ -50,6 +50,7 @@ async function run() {
   }
   if (!rows.length) $("#rows").innerHTML = Array.from({ length: 8 }, () => `<tr class="skel">${"<td><div></div></td>".repeat(8)}</tr>`).join("");
   const p = parse(cmd); p.set("page", page); p.set("size", 50);
+  if (new URLSearchParams(location.search).get("exact")) p.set("exact", "1");
   const sort = p.get("sort") || "newest";
   for (const b of document.querySelectorAll("[data-sort]")) b.setAttribute("aria-pressed", b.dataset.sort === sort);
   document.body.classList.add("loading");
@@ -59,6 +60,7 @@ async function run() {
     $("#rows").innerHTML = `<tr class="empty"><td colspan="8">The search did not run: ${esc(e.message)}</td></tr>`; return;
   } finally { document.body.classList.remove("loading"); }
   rows = data.rows; total = data.total; sel = -1;
+  $("#fix").innerHTML = OP.fixNote(data, `?cmd=${encodeURIComponent(cmd)}&exact=1`); $("#fix").hidden = !data.fixed;
   $("#rows").innerHTML = rows.map(line).join("") || `<tr class="empty"><td colspan="8">No tenders match. Remove a filter.</td></tr>`;
   const from = (page - 1) * 50;
   $("#status").textContent = total ? `${from + 1}–${from + rows.length} of ${total.toLocaleString("en-IN")}${data.capped ? "+" : ""} in ${Math.round(performance.now() - t0)} ms` : "0 tenders";

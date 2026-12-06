@@ -37,9 +37,12 @@ const OP = (() => {
     const s = await json(new URL("data/sample.json", root));
     const rows = s.rows.map((r) => Object.fromEntries(s.cols.map((c, i) => [c, r[i]])));
     for (const t of rows) t._hay = " " + [t.title, t.org, t.dept, t.location, t.ref_no, t.product].join(" ").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ") + " ";
-    snap = { meta: s.meta, rows };
+    const vocab = new Map();   // word -> number of tenders with it, for spelling fixes
+    for (const t of rows) for (const w of new Set(t._hay.split(" "))) if (w.length >= 3 && !/\d/.test(w)) vocab.set(w, (vocab.get(w) || 0) + 1);
+    snap = { meta: s.meta, rows, vocab };
   }
 
+  const ID = /^\d{4}_[A-Za-z0-9]+_\d+_\d+$/;   // a tender ID: exact match, never spelling-fixed
   const ORDER = {
     newest: (a, b) => (b.published || "").localeCompare(a.published || ""),
     closing: (a, b) => (a.closing || "~").localeCompare(b.closing || "~"),
@@ -58,7 +61,7 @@ const OP = (() => {
     const has = (s, k) => !p.get(k) || (s || "").toLowerCase().includes(p.get(k).toLowerCase());
     const pf = p.get("published_from"), pt = p.get("published_to"), since = p.get("since");
     const rows = snap.rows.filter((t) =>
-      (!q || (/^\d{4}_[A-Za-z0-9]+_\d+_\d+$/.test(q) ? t.tender_id === q : words.every((w) => t._hay.includes(" " + w)))) &&
+      (!q || (ID.test(q) ? t.tender_id === q : words.every((w) => t._hay.includes(" " + w)))) &&
       (!sources.length || sources.includes(t.source)) && (!states.length || inState.has(t.source)) &&
       (!cats.length || cats.includes(t.category)) &&
       (status === "open" || sort === "closing" ? t.closing >= now
@@ -73,11 +76,54 @@ const OP = (() => {
     return { total: rows.length, capped: false, page, size, rows: rows.slice((page - 1) * size, page * size) };
   }
 
+  // Spelling fix, the same rules as spell() in app/main.py: each misspelt word -> the nearest far commoner word.
+  function osa(a, b) {   // edit distance; two neighbouring letters swapped count as one edit
+    const d = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => i * j ? 0 : i + j));
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] !== b[j - 1]));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[a.length][b.length];
+  }
+  function spell(q) {
+    let changed = false;
+    const out = (q.toLowerCase().match(/[\p{L}\p{N}_]+/gu) || []).map((w) => {
+      if (w.length < 3 || !/^\p{L}+$/u.test(w)) return w;
+      const own = snap.vocab.get(w) || 0;
+      let best = null;
+      for (const [v, n] of snap.vocab) {
+        if (n < 20 * own || v === w) continue;      // a known word changes only for a far commoner one
+        if (v.startsWith(w)) return w;              // still being typed
+        if (Math.abs(v.length - w.length) > 2) continue;
+        const dist = osa(w, v);
+        if (!best || dist < best[0] || (dist === best[0] && n > best[1])) best = [dist, n, v];
+      }
+      if (!best || best[0] > (w.length <= 4 ? 1 : 2)) return w;
+      changed = true;
+      return best[2];
+    });
+    return changed ? out.join(" ") : null;
+  }
+
   return {
     get static() { return mode === "static"; },
     api,
     async meta() { await load(); return snap ? snap.meta : json(api("meta")); },
-    async search(p) { await load(); return snap ? search(new URLSearchParams(p)) : json(api(`search?${p}`)); },
+    async search(p) {
+      await load();
+      if (!snap) return json(api(`search?${p}`));
+      p = new URLSearchParams(p);
+      const d = search(p), q = (p.get("q") || "").trim(), to = q && !p.get("exact") && !ID.test(q) && spell(q);
+      if (to) { p.set("q", to); const d2 = search(p); if (d2.total) return { ...d2, fixed: { from: q, to } }; }
+      return d;
+    },
+    // "Showing results for road. Search for raod instead": the line to show when a search result was spelling-fixed.
+    // href: the link that repeats the search as typed; by default the page's query string with q = the original and exact=1.
+    fixNote(d, href) {
+      if (!d.fixed) return "";
+      if (!href) { const p = new URLSearchParams(location.search); p.set("q", d.fixed.from); p.set("exact", "1"); p.delete("page"); href = "?" + p; }
+      return `Showing results for <b>${esc(d.fixed.to)}</b>. <a href="${esc(href)}">Search for “${esc(d.fixed.from)}” instead</a>`;
+    },
     async tender(src, id) {
       await load();
       if (snap) { const t = snap.rows.find((r) => r.source === src && r.tender_id === id); return t && { ...t, bids_list: [], details: {} }; }
@@ -85,6 +131,22 @@ const OP = (() => {
     },
   };
 })();
+
+// Every design, for the switcher that core.js puts into each <nav class="designs">.
+const DESIGNS = [["", "A", "Index"], ["b/", "B", "Calm"], ["c/", "C", "Table"], ["d/", "D", "Notice"], ["e/", "E", "Map"],
+  ["f/", "F", "Deadlines"], ["g/", "G", "Guided"], ["h/", "H", "Reader"], ["i/", "I", "Report"], ["j/", "J", "Phone"],
+  ["k/", "K", "Stages"], ["l/", "L", "Value bands"], ["m/", "M", "Large print"]];
+{
+  const root = new URL(".", document.currentScript.src);
+  const fill = () => document.querySelectorAll("nav.designs").forEach((nav) => {
+    nav.innerHTML = "Designs " + DESIGNS.map(([path, k, name]) => {
+      const href = new URL(path, root);
+      const here = href.pathname === location.pathname ? ' aria-current="page"' : "";
+      return `<a data-design href="${href.pathname}" title="${name}"${here}>${k}</a>`;
+    }).join(" ");
+  });
+  document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", fill) : fill();
+}
 
 // Design switch links keep the current search.
 document.addEventListener("click", (e) => {
