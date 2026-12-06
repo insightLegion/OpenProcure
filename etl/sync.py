@@ -254,6 +254,15 @@ def refresh_sources(ws, full):
                     open_now = (SELECT count(*) FROM op.tenders t WHERE t.closing >= now() AND t.source = s.source)""")
 
 
+def refresh_words(ws):
+    """Words of the search index with their document counts, for the API's spelling fixes. Reads every tsvector:
+    once a day. Words with digits are references, not words; words in fewer than 3 tenders are mostly typos."""
+    with ws.transaction():
+        ws.execute("DELETE FROM op.words")
+        ws.execute("""INSERT INTO op.words SELECT word, ndoc FROM ts_stat('SELECT tsv FROM op.tenders')
+                      WHERE ndoc >= 3 AND length(word) BETWEEN 3 AND 30 AND word !~ '[0-9_]'""")
+
+
 def prepare(ws, with_indexes):
     ddl = SCHEMA.read_text()
     ws.execute(ddl if with_indexes else ddl.split("-- indexes")[0])
@@ -286,6 +295,7 @@ def main():
             prepare(ws, with_indexes=True)
             ws.execute("ANALYZE op.tenders")
             refresh_sources(ws, full=True)
+            refresh_words(ws)
             return
         prepare(ws, with_indexes=True)
         state_day = None
@@ -297,6 +307,8 @@ def main():
                 sync_gem(ws)
                 state_day = time.strftime("%F")
             refresh_sources(ws, full=daily)
+            if daily:
+                refresh_words(ws)
             if not a.loop:
                 return
             time.sleep(a.loop)

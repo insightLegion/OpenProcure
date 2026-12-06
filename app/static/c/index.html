@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenProcure ledger</title>
+<meta name="description" content="A keyboard-first table of Indian government tenders. A project of S1D Labs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Mukta:wght@500;700;800&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<link rel="icon" href="../brand/favicon-32.png" sizes="32x32">
+</head>
+<body>
+<header class="top">
+  <a href="https://labs.s1d.me" class="logo"><img src="../brand/wordmark-dark-96.png" alt="s1d labs" height="20"></a>
+  <span class="name">OpenProcure</span>
+  <form id="cmd" class="cmd" role="search">
+    <label for="q" class="sr">Search. You can also type filters, for example status:open state:assam min:50l</label>
+    <svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <input id="q" type="search" autocomplete="off" spellcheck="false" maxlength="300" placeholder="Search, or type filters: road status:open state:assam min:50l">
+  </form>
+  <span class="clock" id="clock" aria-live="polite"></span>
+</header>
+<div class="toolbar" id="toolbar">
+  <label>Status <select data-tok="status"><option value="">Any</option><option value="open">Open</option><option value="awarded">Awarded</option><option value="closed">Closed</option><option value="cancelled">Cancelled</option></select></label>
+  <label>State <select data-tok="state" id="st"><option value="">All of India</option></select></label>
+  <label>Category <select data-tok="cat"><option value="">Any</option><option value="goods">Goods</option><option value="services">Services</option><option value="works">Works</option></select></label>
+  <label>Value at least <select data-tok="min"><option value="">Any</option><option value="10l">₹10 lakh</option><option value="1cr">₹1 crore</option><option value="10cr">₹10 crore</option><option value="100cr">₹100 crore</option></select></label>
+  <label>Sort <select data-tok="sort"><option value="">Newest</option><option value="closing">Closing soon</option><option value="value">Highest estimate</option><option value="awarded">Biggest award</option><option value="updated">Recently read</option></select></label>
+  <button type="button" class="clear" id="clear">Clear</button>
+  <p id="fix" class="fix" hidden></p>
+</div>
+<main class="grid">
+  <div class="tablewrap">
+    <table class="led" aria-describedby="status">
+      <thead><tr>
+        <th scope="col">Status</th>
+        <th scope="col"><button type="button" data-sort="closing">Closes</button></th>
+        <th scope="col">Tender and buyer</th>
+        <th scope="col">Where</th>
+        <th scope="col" class="num"><button type="button" data-sort="value">Estimate</button></th>
+        <th scope="col" class="num"><button type="button" data-sort="awarded">Award</button></th>
+        <th scope="col" class="num">Bids</th>
+        <th scope="col"><button type="button" data-sort="newest">Published</button></th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <aside class="panel" id="panel" hidden aria-labelledby="p-title" tabindex="-1"></aside>
+</main>
+<footer class="bar">
+  <span id="status" aria-live="polite"></span>
+  <span class="pg"><button type="button" id="prev">Previous</button><button type="button" id="next">Next</button></span>
+  <details class="keys"><summary>Keyboard shortcuts</summary><p><kbd>/</kbd> search, <kbd>j</kbd> <kbd>k</kbd> move, <kbd>Enter</kbd> open, <kbd>n</kbd> <kbd>p</kbd> page, <kbd>Esc</kbd> close</p></details>
+  <nav class="designs" aria-label="Designs"></nav>
+  <span class="credit">made by <a href="https://github.com/insightLegion">trideep</a></span>
+</footer>
+<script src="../core.js"></script>
+<script src="c.js"></script>
+</body>
+</html>

@@ -18,9 +18,9 @@ from psycopg_pool import ConnectionPool
 
 # Read-only sessions with a time limit: the API can never write, and one slow query cannot hold a connection.
 OPTS = "-c default_transaction_read_only=on -c statement_timeout=15000"
-ws = ConnectionPool(os.environ.get("DATABASE_URL", "host=127.0.0.1 dbname=ws_trideep"), min_size=1, max_size=10,
+ws = ConnectionPool(os.environ.get("DATABASE_URL", "host=127.0.0.1 dbname=ws_trideep"), min_size=1, max_size=4,   # the role may hold 10 connections in all: leave room for the ETL
                     kwargs={"options": OPTS, "row_factory": dict_row, "autocommit": True}, open=False)
-hub = ConnectionPool(os.environ.get("HUB_DSN", "host=127.0.0.1 dbname=scrape_hub"), min_size=0, max_size=4,
+hub = ConnectionPool(os.environ.get("HUB_DSN", "host=127.0.0.1 dbname=scrape_hub"), min_size=0, max_size=2,
                      kwargs={"options": OPTS, "row_factory": dict_row, "autocommit": True}, open=False)
 
 @asynccontextmanager
@@ -32,7 +32,7 @@ async def lifespan(_):
         pool.close()
 
 
-gem = ConnectionPool(os.environ.get("GEM_DSN", "host=127.0.0.1 dbname=gem"), min_size=0, max_size=4,
+gem = ConnectionPool(os.environ.get("GEM_DSN", "host=127.0.0.1 dbname=gem"), min_size=0, max_size=2,
                      kwargs={"options": OPTS, "row_factory": dict_row, "autocommit": True}, open=False)
 
 app = FastAPI(title="OpenProcure", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan)
@@ -49,6 +49,45 @@ def tsquery(q: str) -> str | None:
     """'Road  construction!' -> 'road:* & construction:*' (every word, as a prefix). None when no word is left."""
     words = re.findall(r"\w+", q.lower())
     return " & ".join(f"{w}:*" for w in words[:12]) or None
+
+
+def osa(a: str, b: str) -> int:
+    """Edit distance in which two neighbouring letters swapped count as one edit ("raod" -> "road" is 1)."""
+    d = [[i + j if i * j == 0 else 0 for j in range(len(b) + 1)] for i in range(len(a) + 1)]
+    for i in range(1, len(a) + 1):
+        for j in range(1, len(b) + 1):
+            d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] != b[j - 1]))
+            if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                d[i][j] = min(d[i][j], d[i - 2][j - 2] + 1)
+    return d[-1][-1]
+
+
+def spell(q: str, lookup) -> str | None:
+    """q with each misspelt word replaced by the nearest common word (1 edit for words of up to 4 letters, else 2;
+    on a tie the commoner word). A word the portals also misspell ("raod") is replaced too, when the near word is in
+    at least 20 times as many tenders. None when no word changes. core.js does the same over the static sample.
+    lookup(word) -> None when the word starts a commoner longer word (still being typed), else
+    (tenders with the word, [(candidate, tenders), ...])."""
+    out, changed = [], False
+    for w in re.findall(r"\w+", q.lower()):
+        found = lookup(w) if len(w) >= 3 and w.isalpha() else None
+        if found:
+            own, cands = found
+            best = min(((osa(w, c), -n, c) for c, n in cands if c != w and n >= 20 * own), default=None)
+            if best and best[0] <= (1 if len(w) <= 4 else 2):
+                w, changed = best[2], True
+        out.append(w)
+    return " ".join(out) if changed else None
+
+
+def lookup_words(c, w):
+    """spell()'s lookup over op.words. w has letters only, so it is safe in LIKE."""
+    own = c.execute("SELECT coalesce(max(n), 0) AS n FROM op.words WHERE word = %s", (w,)).fetchone()["n"]
+    if c.execute("SELECT 1 FROM op.words WHERE word LIKE %s AND n >= %s LIMIT 1", (w + "_%", 20 * own)).fetchone():
+        return None
+    return own, [(r["word"], r["n"]) for r in c.execute(
+        """SELECT word, n FROM op.words WHERE n >= %s AND length(word) BETWEEN %s AND %s
+           AND levenshtein_less_equal(word, %s, 2) <= 2""", (max(20 * own, 1), len(w) - 2, len(w) + 2, w)).fetchall()]
 
 
 def like(s: str) -> str:
@@ -118,20 +157,31 @@ def search(response: Response,
            since: datetime | None = None,
            sort: Literal["newest", "closing", "value", "awarded", "updated"] = "newest",
            page: int = Query(1, ge=1, le=200), size: int = Query(25, ge=1, le=100),
+           exact: bool = Query(False, description="no spelling fix when nothing matches"),
            format: Literal["json", "atom"] = "json", request: Request = None):
-    where, params = where_clause(q, source, state, category, status, min_value, max_value, published_from,
-                                 published_to, winner, org, since, sort)
-    order = sql.SQL(ORDER[sort])
-    with ws.connection() as c:
+    def run(c, q):
+        where, params = where_clause(q, source, state, category, status, min_value, max_value, published_from,
+                                     published_to, winner, org, since, sort)
         rows = c.execute(sql.SQL("SELECT {} FROM op.tenders WHERE {} ORDER BY {} LIMIT %s OFFSET %s").format(
-            COLS, where, order), params + [size, (page - 1) * size]).fetchall()
+            COLS, where, sql.SQL(ORDER[sort])), params + [size, (page - 1) * size]).fetchall()
         # Exact counts of millions of rows are slow; the count stops at COUNT_CAP and the UI shows "10,000+".
         total = c.execute(sql.SQL("SELECT count(*) AS n FROM (SELECT 1 FROM op.tenders WHERE {} LIMIT %s) x").format(
             where), params + [COUNT_CAP + 1]).fetchone()["n"]
+        return rows, total
+
+    fixed = None
+    with ws.connection() as c:
+        rows, total = run(c, q)
+        if (q and not exact and format == "json" and not TENDER_ID.fullmatch(q.strip())
+                and not GEM_BID.fullmatch(q.strip()) and (to := spell(q, lambda w: lookup_words(c, w)))):
+            rows2, total2 = run(c, to)
+            if total2:
+                rows, total, fixed = rows2, total2, {"from": q, "to": to}
     if format == "atom":
         return atom(rows, str(request.url), str(request.base_url))
     response.headers["Cache-Control"] = "public, max-age=60"
-    return {"total": min(total, COUNT_CAP), "capped": total > COUNT_CAP, "page": page, "size": size, "rows": rows}
+    return {"total": min(total, COUNT_CAP), "capped": total > COUNT_CAP, "page": page, "size": size, "rows": rows,
+            "fixed": fixed}
 
 
 def atom(rows, self_url, base):

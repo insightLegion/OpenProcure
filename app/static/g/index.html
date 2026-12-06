@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenProcure: find government work, one question at a time</title>
+<meta name="description" content="Answer three short questions and see the government tenders that match. A project of S1D Labs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="g.css">
+<link rel="icon" href="../brand/favicon-32.png" sizes="32x32">
+</head>
+<body>
+<header class="top">
+  <a href="https://labs.s1d.me" class="logo"><img src="../brand/wordmark-96.png" alt="s1d labs" height="24"></a>
+  <a href="./" class="name">OpenProcure</a>
+</header>
+
+<main class="wrap">
+  <section class="picked" id="picked" aria-label="Your search" hidden>
+    <ul class="chips" id="chips"></ul>
+  </section>
+
+  <section class="ask" id="ask" aria-labelledby="qh">
+    <ol class="steps" id="steps" aria-label="Questions">
+      <li><button type="button" data-step="what">What</button></li>
+      <li><button type="button" data-step="where">Where</button></li>
+      <li><button type="button" data-step="size">How big</button></li>
+    </ol>
+    <div class="panel" id="panel">
+      <h1 id="qh" tabindex="-1">What work are you looking for?</h1>
+      <p class="hint" id="hint"></p>
+      <div id="body"></div>
+    </div>
+    <div class="move">
+      <button type="button" class="back" id="back">Back</button>
+      <button type="button" class="skip" id="skip">Skip this question</button>
+    </div>
+  </section>
+
+  <section class="results" id="results" hidden aria-labelledby="say">
+    <h2 id="say" tabindex="-1" aria-live="polite"></h2>
+    <p class="fix" id="fix" hidden></p>
+    <div class="order">
+      <label for="sort">Order</label>
+      <select id="sort">
+        <option value="closing">Closing soonest</option>
+        <option value="newest">Newest first</option>
+        <option value="value">Biggest value first</option>
+      </select>
+    </div>
+    <ol class="list" id="list"></ol>
+    <button type="button" class="more" id="more" hidden>Show more tenders</button>
+  </section>
+  <p class="note" id="sample" hidden></p>
+</main>
+
+<footer class="foot">
+  <p>Tenders from central and state portals and GeM, as the portals publish them. Check each tender on its portal before you act.</p>
+  <nav class="designs" aria-label="Designs"></nav>
+  <p class="credit">made by <a href="https://github.com/insightLegion">trideep</a></p>
+</footer>
+<script src="../core.js"></script>
+<script src="g.js"></script>
+</body>
+</html>

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenProcure report</title>
+<meta name="description" content="A short report on any search of Indian government tenders: values, buyers, states and months. A project of S1D Labs.">
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="i.css">
+<link rel="icon" href="../brand/favicon-32.png" sizes="32x32">
+</head>
+<body>
+<a class="skip" href="#report">Skip to the report</a>
+<header class="mast">
+  <div class="wrap mast-in">
+    <div class="brand">
+      <a href="https://labs.s1d.me"><img src="../brand/wordmark-dark-96.png" alt="s1d labs" height="22"></a>
+      <span class="name">OpenProcure <span>report</span></span>
+    </div>
+    <form id="f" class="f" role="search">
+      <div class="f-q">
+        <label for="q">Tenders about</label>
+        <input id="q" name="q" type="search" autocomplete="off" maxlength="300" placeholder="Words or tender ID, for example road">
+      </div>
+      <details class="fl" id="fl"><summary>Filters <span id="fl-n"></span></summary><div class="fl-in">
+      <label>Status <select name="status"><option value="">Any</option><option value="open">Open</option><option value="awarded">Awarded</option><option value="closed">Closed</option><option value="cancelled">Cancelled</option></select></label>
+      <label>State <select name="state" id="state"><option value="">All states</option></select></label>
+      <label>Category <select name="category" id="category"><option value="">Any</option></select></label>
+      <label>Published from <input type="date" name="published_from"></label>
+      <label>to <input type="date" name="published_to"></label>
+      <label>Read first <select name="sort"><option value="">Newest</option><option value="closing">Closing soonest</option><option value="value">Highest estimate</option><option value="updated">Latest added</option></select></label>
+      </div></details>
+      <button type="submit" class="go">Make the report</button>
+    </form>
+  </div>
+</header>
+
+<div class="wrap page">
+  <nav class="toc" aria-label="Contents">
+    <p class="toc-h">In this report</p>
+    <ol>
+      <li><a href="#top">Summary</a></li>
+      <li><a href="#s-value">Value</a></li>
+      <li><a href="#s-buyers">Buyers</a></li>
+      <li><a href="#s-states">States</a></li>
+      <li><a href="#s-months">Months</a></li>
+      <li><a href="#s-list">The tenders</a></li>
+    </ol>
+  </nav>
+
+  <main id="report" class="rep" tabindex="-1" aria-busy="true">
+    <section class="head" id="top">
+      <h1 id="title">All tenders</h1>
+      <p class="lede" id="lede">Reading the tenders.</p>
+      <p class="cov" id="cov">&nbsp;</p>
+      <p class="note" id="sample" hidden></p>
+    </section>
+
+    <section class="fig" id="s-value" aria-labelledby="h-value">
+      <h2 id="h-value">How big the tenders are</h2>
+      <p class="cap" id="cap-value">&nbsp;</p>
+      <div class="chart" id="c-value" style="--h: 260px"></div>
+      <details class="tv"><summary>Show the numbers</summary><div id="t-value"></div></details>
+    </section>
+
+    <section class="fig" id="s-buyers" aria-labelledby="h-buyers">
+      <h2 id="h-buyers">Who buys</h2>
+      <p class="cap" id="cap-buyers">&nbsp;</p>
+      <div class="chart" id="c-buyers" style="--h: 440px"></div>
+      <details class="tv"><summary>Show the numbers</summary><div id="t-buyers"></div></details>
+    </section>
+
+    <section class="fig" id="s-states" aria-labelledby="h-states">
+      <h2 id="h-states">Where</h2>
+      <p class="cap" id="cap-states">&nbsp;</p>
+      <div class="chart" id="c-states" style="--h: 300px"></div>
+      <details class="tv"><summary>Show the numbers</summary><div id="t-states"></div></details>
+    </section>
+
+    <section class="fig" id="s-months" aria-labelledby="h-months">
+      <h2 id="h-months">When they were published</h2>
+      <p class="cap" id="cap-months">&nbsp;</p>
+      <div class="chart" id="c-months" style="--h: 240px"></div>
+      <details class="tv"><summary>Show the numbers</summary><div id="t-months"></div></details>
+    </section>
+
+    <section class="fig list" id="s-list" aria-labelledby="h-list">
+      <h2 id="h-list">The tenders</h2>
+      <p class="cap" id="cap-list">&nbsp;</p>
+      <ol class="tl" id="tl"></ol>
+      <p class="more-p"><button type="button" class="btn" id="all" hidden></button></p>
+    </section>
+  </main>
+</div>
+
+<footer class="foot wrap">
+  <p>Values and dates are as the portals publish them. Some are wrong at the source; the report shows them as they are.</p>
+  <nav class="designs" aria-label="Designs"></nav>
+  <p class="credit">made by <a href="https://github.com/insightLegion">trideep</a></p>
+</footer>
+<div class="tip" id="tip" aria-hidden="true" hidden></div>
+<script src="../core.js"></script>
+<script src="i.js"></script>
+</body>
+</html>

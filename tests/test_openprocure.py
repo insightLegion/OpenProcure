@@ -5,7 +5,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app, like, tsquery
+from app.main import app, like, osa, spell, tsquery
 
 WS = os.environ.get("DATABASE_URL", "host=127.0.0.1 dbname=ws_trideep")
 
@@ -25,6 +25,29 @@ def test_tsquery():
     assert tsquery("Road  construction!") == "road:* & construction:*"
     assert tsquery("'; drop table --") == "drop:* & table:*"
     assert tsquery("!!!") is None
+
+
+def test_osa_counts_a_swap_as_one_edit():
+    assert osa("raod", "road") == 1
+    assert osa("hospitl", "hospital") == 1
+    assert osa("road", "road") == 0
+    assert osa("abc", "") == 3
+
+
+def test_spell():
+    vocab = {"road": 9000, "raod": 6, "raods": 1, "raid": 3, "hospital": 500, "construction": 800, "building": 400}
+    def lookup(w):   # the same rules as lookup_words over op.words
+        own = vocab.get(w, 0)
+        if any(v.startswith(w) and v != w and n >= 20 * own for v, n in vocab.items()):
+            return None
+        return own, list(vocab.items())
+    assert spell("raod", lookup) == "road"                       # the portals misspell it too, but road is 1500x commoner
+    assert spell("rood", lookup) == "road"                       # a tie on distance (road, raod): the commoner word
+    assert spell("hosptial constrction", lookup) == "hospital construction"
+    assert spell("hosp road", lookup) is None                    # still being typed, and known
+    assert spell("raid", lookup) is None                         # two edits from road: too far for 4 letters
+    assert spell("xyzzyq", lookup) is None                       # nothing near enough
+    assert spell("ab 2024", lookup) is None                      # short words and numbers stay
 
 
 def test_like_escapes_wildcards():

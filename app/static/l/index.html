@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenProcure: tenders by value band</title>
+<meta name="description" content="Find government tenders in the value band you can bid in. A project of S1D Labs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="l.css">
+<link rel="icon" href="../brand/favicon-32.png" sizes="32x32">
+</head>
+<body>
+<header class="top">
+  <a href="https://labs.s1d.me" class="logo"><img src="../brand/wordmark-96.png" alt="s1d labs" height="22"></a>
+  <a href="./" class="name">OpenProcure</a>
+</header>
+<p id="sample" class="sample" hidden></p>
+
+<main class="wrap">
+  <h1>Find tenders in your value band</h1>
+  <p class="lede">A contractor can bid only up to the value of their registration class. Choose your band to see the work you can bid for.</p>
+
+  <form id="search" role="search">
+    <label for="q" class="sr">Search tenders</label>
+    <input id="q" type="search" autocomplete="off" maxlength="200" placeholder="Work, place or buyer, for example road repair">
+    <button type="submit">Search</button>
+  </form>
+
+  <div class="filters">
+    <fieldset class="seg" id="status">
+      <legend class="sr">Status</legend>
+      <label><input type="radio" name="status" value=""><span>All</span></label>
+      <label><input type="radio" name="status" value="open"><span>Open</span></label>
+      <label><input type="radio" name="status" value="awarded"><span>Awarded</span></label>
+      <label><input type="radio" name="status" value="closed"><span>Closed</span></label>
+    </fieldset>
+    <label class="pick">State
+      <select id="state"><option value="">All states</option></select>
+    </label>
+  </div>
+
+  <fieldset class="bands" id="bands">
+    <legend>Value band <span class="legend-note">Estimated value, as the portal publishes it</span></legend>
+    <div class="scale" id="scale"></div>
+  </fieldset>
+
+  <section class="results" aria-labelledby="count">
+    <div class="rhead">
+      <h2 id="count" aria-live="polite">&nbsp;</h2>
+      <label class="pick">Sort
+        <select id="sort">
+          <option value="newest">Newest first</option>
+          <option value="closing">Closing soonest</option>
+          <option value="value">Highest value</option>
+        </select>
+      </label>
+    </div>
+    <p class="fix" id="fix"></p>
+    <p class="note" id="note" hidden></p>
+    <ul class="rows" id="rows"></ul>
+    <button type="button" id="load" class="more" hidden>Show more tenders</button>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Values and dates are as the portals publish them. An estimate is not money spent. <a href="https://labs.s1d.me">S1D Labs</a></p>
+  <nav class="designs" aria-label="Designs"></nav>
+  <p class="credit">made by <a href="https://github.com/insightLegion">trideep</a></p>
+</footer>
+<script src="../core.js"></script>
+<script src="l.js"></script>
+</body>
+</html>

@@ -1,25 +1,7 @@
-// OpenProcure client: URL query string <-> filters <-> /api/search. No framework, no build step.
-const $ = (s) => document.querySelector(s);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// Design A. URL query string <-> filters <-> OP.search (core.js). No framework, no build step.
 const LAST_VISIT = localStorage.getItem("op-last-visit");
 localStorage.setItem("op-last-visit", new Date().toISOString());
 let meta = null, lastOpener = null;
-
-// ₹ in Indian units: 4,20,00,000 -> "₹4.2 crore"
-function rupees(n) {
-  if (n == null) return "";
-  const two = (x) => x.toLocaleString("en-IN", { maximumFractionDigits: 2 });
-  if (n >= 1e7) return `₹${two(n / 1e7)} crore`;
-  if (n >= 1e5) return `₹${two(n / 1e5)} lakh`;
-  return "₹" + Number(n).toLocaleString("en-IN");
-}
-const fmtDate = (s, time) => s ? new Date(s).toLocaleString("en-IN", time
-  ? { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }
-  : { day: "numeric", month: "short", year: "numeric" }) : "";
-function ago(s) {
-  const m = Math.round((Date.now() - new Date(s)) / 60000);
-  return m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
-}
 
 function stamp(t) {
   if (t.closing && new Date(t.closing) > Date.now()) {
@@ -79,15 +61,13 @@ async function run() {
   if (s.min_lakh) p.set("min_value", Math.round(s.min_lakh * 1e5));
   if (s.max_lakh) p.set("max_value", Math.round(s.max_lakh * 1e5));
   const fp = new URLSearchParams(p); fp.delete("page"); fp.set("sort", "updated"); fp.set("size", "50"); fp.set("format", "atom");
-  $("#feed").href = `/api/search?${fp}`;
+  $("#feed").href = OP.api(`search?${fp}`); $("#feed").hidden = OP.static;
   $("#count").textContent = "Searching";
   $("#list").setAttribute("aria-busy", "true");
   $("#list").classList.add("busy"); $("#bar").classList.add("busy");
   let data;
   try {
-    const r = await fetch(`/api/search?${p}`);
-    if (!r.ok) throw new Error((await r.json()).detail?.[0]?.msg || r.statusText);
-    data = await r.json();
+    data = await OP.search(p);
   } catch (e) {
     $("#count").textContent = "Search failed";
     $("#list").innerHTML = `<li class="empty">The search did not run: ${esc(e.message)}. Change the filters and try again.</li>`;
@@ -95,7 +75,8 @@ async function run() {
   } finally { $("#list").removeAttribute("aria-busy"); $("#list").classList.remove("busy"); $("#bar").classList.remove("busy"); }
   const n = data.total.toLocaleString("en-IN") + (data.capped ? "+" : "");
   $("#count").textContent = `${n} ${data.total === 1 ? "tender" : "tenders"}`;
-  $("#list").innerHTML = data.rows.length ? data.rows.map((t, i) => row(t, i, s.q)).join("")
+  $("#fix").innerHTML = OP.fixNote(data); $("#fix").hidden = !data.fixed;
+  $("#list").innerHTML = data.rows.length ? data.rows.map((t, i) => row(t, i, data.fixed?.to || s.q)).join("")
     : `<li class="empty">No tenders match. Remove a filter or use fewer words.</li>`;
   if (data.total === 1 && data.rows[0].tender_id === s.q.trim()) openDetail(data.rows[0].source, data.rows[0].tender_id);
   const page = data.page, last = Math.ceil(data.total / data.size);
@@ -151,9 +132,8 @@ async function openDetail(src, id) {
   $("#scrim").hidden = false; $("#drawer").hidden = false;
   $("#detail").innerHTML = `<p class="note">Loading tender ${esc(id)}</p>`;
   $("#drawer").focus();
-  const r = await fetch(`/api/tender/${encodeURIComponent(src)}/${encodeURIComponent(id)}`);
-  if (!r.ok) { $("#detail").innerHTML = `<p>This tender is not in the index any more.</p>`; return; }
-  const t = await r.json();
+  const t = await OP.tender(src, id);
+  if (!t) { $("#detail").innerHTML = `<p>This tender is not in the index any more.</p>`; return; }
   const facts = [
     ["Buyer", t.org], ["Office", t.dept], ["Portal", portal(t.source)], ...(t.source === "gem" ? [["Bid number", t.ref_no]] : [["Tender ID", t.tender_id], ["Reference", t.ref_no]]),
     ["Category", [t.category, t.product].filter(Boolean).join(", ")], ["Type", t.tender_type], ["Stage", t.stage],
@@ -189,13 +169,17 @@ function closeDetail() {
 
 // ---- meta, live updates ------------------------------------------------------------------------------------------
 async function loadMeta(first) {
-  const m = await (await fetch("/api/meta")).json();
+  const m = await OP.meta();
   if (!first && meta && m.synced_at !== meta.synced_at && m.tenders !== meta.tenders) $("#banner").hidden = false;
   meta = m;
   $("#sync").textContent = m.synced_at ? `Synced ${ago(m.synced_at)}. ${m.open_now.toLocaleString("en-IN")} tenders open now.` : "Not synced yet";
   $(".live").classList.toggle("idle", !m.synced_at || Date.now() - new Date(m.synced_at) > 6 * 36e5);
   if (!first) return;
   $("#n-portals").textContent = m.sources.length;
+  if (OP.static) {
+    $("#sample").hidden = false; $("#n-sample").textContent = m.sample.toLocaleString("en-IN");
+    for (const a of document.querySelectorAll(".live-only")) a.hidden = true;
+  }
   countUp(m.tenders);
   const states = {};
   for (const s of m.sources) states[s.state] = (states[s.state] || 0) + Number(s.tenders || 0);
@@ -280,7 +264,7 @@ function tick(item) {
   while (lis.length > 6) lis[lis.length - 1].remove();
 }
 async function loadRegister() {
-  try { reg = (await (await fetch("/api/search?sort=updated&size=24")).json()).rows; } catch { return; }
+  try { reg = (await OP.search("sort=updated&size=24")).rows; } catch { return; }
   $("#ticker").innerHTML = "";
   reg.slice(0, 6).reverse().forEach(tick);
   let k = 6;
