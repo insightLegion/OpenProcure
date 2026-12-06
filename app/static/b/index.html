@@ -12,14 +12,13 @@
 <link rel="icon" href="../brand/favicon-32.png" sizes="32x32">
 </head>
 <body>
-<header class="top">
-  <a href="https://labs.s1d.me" class="logo"><picture><source srcset="../brand/wordmark-dark-96.png" media="(prefers-color-scheme: dark)"><img src="../brand/wordmark-96.png" alt="s1d labs" height="22"></picture></a>
-  <a href="./" class="name">OpenProcure</a>
-</header>
-
-<main class="wrap">
-  <section class="ask" id="ask">
-    <h1>Find a government tender</h1>
+<header class="band" id="band">
+  <div class="bar-top">
+    <a href="https://labs.s1d.me" class="logo"><img src="../brand/wordmark-dark-96.png" alt="s1d labs" height="22"></a>
+    <a href="./" class="name">OpenProcure</a>
+  </div>
+  <div class="ask">
+    <h1 id="title">Find a government tender</h1>
     <p class="sub" id="sub">Tenders from central and state portals, in one place.</p>
     <form id="search" role="search">
       <label for="q" class="sr">Search tenders</label>
@@ -31,9 +30,28 @@
       <button type="button" data-set='{"status":"awarded","sort":"awarded"}'>Biggest awards</button>
       <button type="button" data-set='{"sort":"newest"}'>Newest</button>
     </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="start" id="start" aria-label="Start here">
+    <div class="col">
+      <h2>Closing soon</h2>
+      <ol class="mini" id="soon"><li class="skel"></li><li class="skel"></li><li class="skel"></li></ol>
+      <button type="button" class="link" data-set='{"status":"open","sort":"closing"}'>All open tenders</button>
+    </div>
+    <div class="col">
+      <h2>Biggest recent awards</h2>
+      <ol class="mini" id="won"><li class="skel"></li><li class="skel"></li><li class="skel"></li></ol>
+      <button type="button" class="link" data-set='{"status":"awarded","sort":"awarded"}'>All awards</button>
+    </div>
+    <div class="col states">
+      <h2>Browse by state</h2>
+      <ul class="statelist" id="statelist"></ul>
+    </div>
   </section>
 
-  <section class="results" id="results" hidden aria-labelledby="count">
+<section class="results" id="results" hidden aria-labelledby="count">
     <div class="tools">
       <h2 id="count" aria-live="polite"></h2>
       <label><span class="sr">Status</span><select id="status">

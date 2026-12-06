@@ -14,26 +14,27 @@
 <body>
 <header class="top">
   <a href="https://labs.s1d.me" class="logo"><img src="../brand/wordmark-dark-96.png" alt="s1d labs" height="20"></a>
-  <span class="name">OpenProcure ledger</span>
+  <span class="name">OpenProcure</span>
   <form id="cmd" class="cmd" role="search">
-    <label for="q" class="sr">Search with filters, for example: road status:open state:assam min:50l</label>
-    <span class="prompt" aria-hidden="true">›</span>
-    <input id="q" type="search" autocomplete="off" spellcheck="false" maxlength="300" placeholder="road status:open state:assam min:50l sort:closing">
+    <label for="q" class="sr">Search. You can also type filters, for example status:open state:assam min:50l</label>
+    <svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <input id="q" type="search" autocomplete="off" spellcheck="false" maxlength="300" placeholder="Search, or type filters: road status:open state:assam min:50l">
   </form>
   <span class="clock" id="clock" aria-live="polite"></span>
 </header>
-<p class="help" id="help">
-  Filters: <button type="button" data-tok="status:open">status:open</button> <button type="button" data-tok="status:awarded">status:awarded</button>
-  <button type="button" data-tok="state:">state:name</button> <button type="button" data-tok="cat:works">cat:works</button>
-  <button type="button" data-tok="min:1cr">min:1cr</button> <button type="button" data-tok="max:50l">max:50l</button>
-  <button type="button" data-tok="buyer:">buyer:word</button> <button type="button" data-tok="winner:">winner:word</button>
-  <span class="keys">Keys: <kbd>/</kbd> search, <kbd>j</kbd> <kbd>k</kbd> move, <kbd>Enter</kbd> open, <kbd>n</kbd> <kbd>p</kbd> page, <kbd>Esc</kbd> close</span>
-</p>
+<div class="toolbar" id="toolbar">
+  <label>Status <select data-tok="status"><option value="">Any</option><option value="open">Open</option><option value="awarded">Awarded</option><option value="closed">Closed</option><option value="cancelled">Cancelled</option></select></label>
+  <label>State <select data-tok="state" id="st"><option value="">All of India</option></select></label>
+  <label>Category <select data-tok="cat"><option value="">Any</option><option value="goods">Goods</option><option value="services">Services</option><option value="works">Works</option></select></label>
+  <label>Value at least <select data-tok="min"><option value="">Any</option><option value="10l">₹10 lakh</option><option value="1cr">₹1 crore</option><option value="10cr">₹10 crore</option><option value="100cr">₹100 crore</option></select></label>
+  <label>Sort <select data-tok="sort"><option value="">Newest</option><option value="closing">Closing soon</option><option value="value">Highest estimate</option><option value="awarded">Biggest award</option><option value="updated">Recently read</option></select></label>
+  <button type="button" class="clear" id="clear">Clear</button>
+</div>
 <main class="grid">
   <div class="tablewrap">
     <table class="led" aria-describedby="status">
       <thead><tr>
-        <th scope="col" class="c-st"><span class="sr">State of the tender</span></th>
+        <th scope="col">Status</th>
         <th scope="col"><button type="button" data-sort="closing">Closes</button></th>
         <th scope="col">Tender and buyer</th>
         <th scope="col">Where</th>
@@ -49,7 +50,8 @@
 </main>
 <footer class="bar">
   <span id="status" aria-live="polite"></span>
-  <span class="pg"><button type="button" id="prev">Prev</button><button type="button" id="next">Next</button></span>
+  <span class="pg"><button type="button" id="prev">Previous</button><button type="button" id="next">Next</button></span>
+  <details class="keys"><summary>Keyboard shortcuts</summary><p><kbd>/</kbd> search, <kbd>j</kbd> <kbd>k</kbd> move, <kbd>Enter</kbd> open, <kbd>n</kbd> <kbd>p</kbd> page, <kbd>Esc</kbd> close</p></details>
   <nav class="designs" aria-label="Designs">Designs <a data-design href="../">A</a> <a data-design href="../b/">B</a> <a data-design href="./" aria-current="page">C</a></nav>
   <span class="credit">made by <a href="https://github.com/insightLegion">trideep</a></span>
 </footer>

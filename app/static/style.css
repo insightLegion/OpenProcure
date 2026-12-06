@@ -226,7 +226,7 @@ mark { color: inherit; background: linear-gradient(var(--hl-saff), var(--hl-saff
 /* ---- footer ---- */
 .foot { max-width: 1500px; margin: 24px auto 0; padding: 26px var(--gut) 36px; border-top: 1px solid var(--line); display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 24px; align-items: start; font-size: 13px; color: var(--ink-2); }
 .foot p { margin: 0; max-width: 80ch; }
-.credit { font: 400 11px/1 var(--type); opacity: .55; align-self: end; }
+.credit { font: 400 11px/1 var(--type); color: var(--ink-2); align-self: end; }
 .credit a { text-decoration: none; }
 
 /* ---- motion ---- */

@@ -26,12 +26,12 @@ function parse(cmd) {
 
 function line(t, i) {
   const d = daysLeft(t), won = t.winner || t.award_value != null;
-  const dot = d != null ? (d < 3 ? "soon" : "open") : won ? "won" : "";
-  const closes = d != null ? `<span class="${d < 3 ? "soon-t" : ""}">${d === 0 ? "today" : `${d} d`}</span>` : fmtDate(t.closing);
+  const tag = d != null ? `<span class="tag ${d < 3 ? "soon" : "open"}">${d === 0 ? "Closes today" : `${d} days left`}</span>`
+    : won ? `<span class="tag won">Awarded</span>` : `<span class="tag">${t.stage === "Cancelled" ? "Cancelled" : "Closed"}</span>`;
   const st = meta.sources.find((s) => s.source === t.source);
   return `<tr style="--i:${i}" data-i="${i}" aria-selected="false">
-    <td><span class="dot ${dot}" title="${d != null ? "Open" : won ? "Awarded" : esc(t.stage || "Closed")}"></span></td>
-    <td class="mono">${closes}</td>
+    <td>${tag}</td>
+    <td class="mono">${fmtDate(t.closing)}</td>
     <td><div class="tt">${esc(t.title || "Untitled tender")}</div><div class="by">${esc(t.org || "")}</div></td>
     <td class="by">${esc(st?.state || "")}<br><span class="mono">${esc(t.source === "gem" ? t.ref_no : t.tender_id)}</span></td>
     <td class="num">${rupees(t.estimate)}</td>
@@ -43,6 +43,12 @@ function line(t, i) {
 async function run() {
   const cmd = new URLSearchParams(location.search).get("cmd") || "";
   $("#q").value = cmd;
+  for (const sel of document.querySelectorAll("[data-tok]")) {
+    const v = tok(cmd, sel.dataset.tok).toLowerCase(), st = sel.dataset.tok === "state";
+    sel.value = v ? ([...sel.options].find((o) => o.value && (st ? norm(o.value).startsWith(norm(v)) : o.value.toLowerCase() === v))?.value ?? "") : "";
+    sel.classList.toggle("on", !!sel.value);
+  }
+  if (!rows.length) $("#rows").innerHTML = Array.from({ length: 8 }, () => `<tr class="skel">${"<td><div></div></td>".repeat(8)}</tr>`).join("");
   const p = parse(cmd); p.set("page", page); p.set("size", 50);
   const sort = p.get("sort") || "newest";
   for (const b of document.querySelectorAll("[data-sort]")) b.setAttribute("aria-pressed", b.dataset.sort === sort);
@@ -58,6 +64,13 @@ async function run() {
   $("#status").textContent = total ? `${from + 1}–${from + rows.length} of ${total.toLocaleString("en-IN")}${data.capped ? "+" : ""} in ${Math.round(performance.now() - t0)} ms` : "0 tenders";
   $("#prev").disabled = page <= 1; $("#next").disabled = from + rows.length >= total || page >= 200;
   $(".tablewrap").scrollTop = 0;
+}
+const tok = (cmd, k) => (new RegExp(`(?:^|\\s)${k}:("[^"]*"|\\S+)`, "i").exec(cmd) || [])[1]?.replace(/"/g, "") || "";
+// A toolbar choice rewrites its filter word in the search line, so the line and the toolbar never disagree.
+function setTok(k, v) {
+  let c = $("#q").value.replace(new RegExp(`(?:^|\\s)${k}:("[^"]*"|\\S+)`, "gi"), " ").replace(/\s+/g, " ").trim();
+  if (v) c += ` ${k}:${/\s/.test(v) ? `"${v}"` : v}`;
+  go(c.trim());
 }
 function go(cmd) { page = 1; history.pushState(null, "", cmd ? `?cmd=${encodeURIComponent(cmd)}` : location.pathname); run(); }
 function pick(i, open) {
@@ -87,14 +100,11 @@ async function show(r) {
 function close() { $("#panel").hidden = true; $(`#rows tr[data-i="${sel}"]`)?.focus?.(); }
 
 $("#cmd").addEventListener("submit", (e) => { e.preventDefault(); go($("#q").value.trim()); $("#q").blur(); });
-$("#help").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-tok]"); if (!b) return;
-  $("#q").value = ($("#q").value.trim() + " " + b.dataset.tok).trim(); $("#q").focus();
-  if (!b.dataset.tok.endsWith(":")) go($("#q").value);
-});
+$("#toolbar").addEventListener("change", (e) => { const sel = e.target.closest("[data-tok]"); if (sel) setTok(sel.dataset.tok, sel.value); });
+$("#clear").onclick = () => go("");
 document.querySelector("thead").addEventListener("click", (e) => {
   const b = e.target.closest("[data-sort]"); if (!b) return;
-  go(($("#q").value.replace(/\bsort:\S+/g, "").trim() + ` sort:${b.dataset.sort}`).trim());
+  setTok("sort", b.dataset.sort);
 });
 $("#rows").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-i]"); if (tr) pick(+tr.dataset.i, true); });
 $("#panel").addEventListener("click", (e) => { if (e.target.closest(".x")) close(); });
@@ -113,6 +123,7 @@ addEventListener("popstate", () => { page = 1; run(); });
 
 OP.meta().then((m) => {
   meta = m;
+  $("#st").insertAdjacentHTML("beforeend", [...new Set(m.sources.map((s) => s.state))].sort().map((s) => `<option>${esc(s)}</option>`).join(""));
   $("#clock").textContent = OP.static ? `sample of ${m.sample.toLocaleString("en-IN")}` : m.synced_at ? `synced ${ago(m.synced_at)}` : "";
   run();
 });
