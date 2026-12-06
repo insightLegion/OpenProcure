@@ -16,6 +16,7 @@ import psycopg
 from psycopg import sql
 
 HUB = os.environ.get("HUB_DSN", "host=127.0.0.1 dbname=scrape_hub")
+GEM = os.environ.get("GEM_DSN", "host=127.0.0.1 dbname=gem")
 WS = os.environ.get("DATABASE_URL", "host=127.0.0.1 dbname=ws_trideep")
 SCHEMA = pathlib.Path(__file__).resolve().parent.parent / "sql" / "schema.sql"
 
@@ -76,6 +77,7 @@ STATE_PORTALS = {  # from scrape_hub mcp.state_tender (not GePNIC)
     "state-tenders-gujarat": ("Gujarat", "Gujarat"),
     "state-tenders-cg": ("Chhattisgarh", "Chhattisgarh"),
 }
+OTHER = {"gem": ("GeM", "All India (GeM)")}   # Government e-Marketplace, from the gem database (silver.tenders)
 COLS = ["source", "tender_id", "title", "org_chain", "ref_no", "location", "pincode", "category", "product",
         "tender_type", "stage", "published", "closing", "opening", "estimate", "emd", "award_value", "awarded_on",
         "bids", "winner", "url", "scraped_at"]
@@ -108,6 +110,16 @@ SELECT project, record_id, title, dept, tender_id, NULL, NULL, category, NULL, N
   CASE WHEN vendor IS NOT NULL THEN 'AOC' END, published::text, closing::text, NULL, value_rs::text, NULL,
   po_value_rs::text, po_date::text, NULL, vendor, NULL, NULL
 FROM mcp.state_tender WHERE project = ANY({projects})"""
+
+# GeM gives the L1 (lowest) offer, not the contract: it goes to award_value/winner only for awarded bids, and the UI
+# labels it "L1 offer" for this source. tender_id is GeM's row id (bid numbers repeat); ref_no is the bid number.
+GEM_SELECT = """
+SELECT 'gem', id::text, left(title, 500), coalesce(organisation_name, '') || '||' || coalesce(ministry_name, ''),
+  tender_ref_number, left(coalesce(location, state), 200), pincode, category, sub_category, tender_type,
+  initcap(status), published_date::text, closing_date::text, opening_date::text, estimated_value::text, emd_amount::text,
+  CASE WHEN status = 'awarded' THEN l1_bid_price::text END, NULL, bids_received_count::text,
+  CASE WHEN status = 'awarded' THEN l1_bidder_name END, detail_url, updated_at::text
+FROM silver.tenders WHERE duplicate_of_id IS NULL"""
 
 UPSERT = """
 INSERT INTO op.tenders AS t (source, tender_id, title, org, dept, ref_no, location, pincode, category, product,
@@ -193,8 +205,8 @@ def build_project(hub, ws, project, pause):
 
 def incremental(hub, ws):
     t0 = time.monotonic()
-    since = ws.execute("SELECT max(scraped_at) - interval '1 hour' FROM op.tenders WHERE source <> ALL(%s)",
-                       (list(STATE_PORTALS),)).fetchone()[0]
+    since = ws.execute("SELECT max(scraped_at) - interval '1 hour' FROM op.tenders WHERE source = ANY(%s)",
+                       (list(PORTALS),)).fetchone()[0]
     n = 0
     if since:
         where = sql.SQL("r.project = ANY({}) AND r.scraped_at > {}").format(
@@ -208,6 +220,15 @@ def sync_state(hub, ws):
     t0 = time.monotonic()
     n = copy(hub, ws, sql.SQL(STATE_SELECT).format(projects=sql.Literal(list(STATE_PORTALS))))
     log(ws, "state-tenders", "full", n, t0)
+    return n
+
+
+def sync_gem(ws):
+    t0 = time.monotonic()
+    with psycopg.connect(GEM, autocommit=True, application_name="openprocure-sync") as gem:
+        gem.execute("SET statement_timeout = '30min'")
+        n = copy(gem, ws, sql.SQL(GEM_SELECT))
+    log(ws, "gem", "full", n, t0)
     return n
 
 
@@ -228,7 +249,7 @@ def refresh_sources(ws, full):
           LEFT JOIN op.tenders t ON t.source = s.source GROUP BY 1, 2, 3
           ON CONFLICT (source) DO UPDATE SET label = EXCLUDED.label, state = EXCLUDED.state,
             tenders = EXCLUDED.tenders, latest = EXCLUDED.latest""",
-                   [list(x) for x in zip(*[(k, *v) for k, v in {**PORTALS, **STATE_PORTALS}.items()])])
+                   [list(x) for x in zip(*[(k, *v) for k, v in {**PORTALS, **STATE_PORTALS, **OTHER}.items()])])
     ws.execute("""UPDATE op.sources s SET synced_at = now(),
                     open_now = (SELECT count(*) FROM op.tenders t WHERE t.closing >= now() AND t.source = s.source)""")
 
@@ -244,17 +265,24 @@ def main():
     ap.add_argument("--full", action="store_true")
     ap.add_argument("--project", action="append", help="with --full: only these projects (repeatable)")
     ap.add_argument("--pause", type=float, default=0.5, help="seconds between batches")
+    ap.add_argument("--gem", action="store_true", help="only load GeM (whole table)")
     ap.add_argument("--loop", type=int, help="incremental sync every N seconds")
     a = ap.parse_args()
     with psycopg.connect(HUB, autocommit=True, application_name="openprocure-sync") as hub, \
             psycopg.connect(WS, autocommit=True, application_name="openprocure-sync") as ws:
         hub.execute("SET statement_timeout = '10min'")
+        if a.gem:
+            prepare(ws, with_indexes=True)
+            sync_gem(ws)
+            refresh_sources(ws, full=True)
+            return
         if a.full:
             prepare(ws, with_indexes=False)   # indexes after the bulk load: much faster than keeping them up to date
             for p in a.project or list(PORTALS):
                 build_project(hub, ws, p, a.pause)
             if not a.project:
                 sync_state(hub, ws)
+                sync_gem(ws)
             prepare(ws, with_indexes=True)
             ws.execute("ANALYZE op.tenders")
             refresh_sources(ws, full=True)
@@ -264,8 +292,9 @@ def main():
         while True:
             incremental(hub, ws)
             daily = state_day != time.strftime("%F")
-            if daily:                                 # state portals have no scraped_at: whole table, once a day
+            if daily:                      # state portals and GeM have no change feed: whole table, once a day
                 sync_state(hub, ws)
+                sync_gem(ws)
                 state_day = time.strftime("%F")
             refresh_sources(ws, full=daily)
             if not a.loop:

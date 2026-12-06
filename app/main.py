@@ -25,12 +25,15 @@ hub = ConnectionPool(os.environ.get("HUB_DSN", "host=127.0.0.1 dbname=scrape_hub
 
 @asynccontextmanager
 async def lifespan(_):
-    ws.open()
-    hub.open()
+    for pool in (ws, hub, gem):
+        pool.open()
     yield
-    ws.close()
-    hub.close()
+    for pool in (ws, hub, gem):
+        pool.close()
 
+
+gem = ConnectionPool(os.environ.get("GEM_DSN", "host=127.0.0.1 dbname=gem"), min_size=0, max_size=4,
+                     kwargs={"options": OPTS, "row_factory": dict_row, "autocommit": True}, open=False)
 
 app = FastAPI(title="OpenProcure", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan)
 
@@ -39,6 +42,7 @@ COLS = sql.SQL("""source, tender_id, title, org, dept, ref_no, location, categor
   published, closing, opening, estimate, emd, award_value, awarded_on, bids, winner, url, scraped_at""")
 COUNT_CAP = 10_000
 TENDER_ID = re.compile(r"\d{4}_[A-Za-z0-9]+_\d+_\d+")
+GEM_BID = re.compile(r"GEM/\d{4}/[A-Z]/\d+", re.I)
 
 
 def tsquery(q: str) -> str | None:
@@ -58,6 +62,8 @@ def where_clause(q, source, state, category, status, min_value, max_value, publi
     if q:
         if TENDER_ID.fullmatch(q.strip()):
             w.append("tender_id = %s"); p.append(q.strip())
+        elif GEM_BID.fullmatch(q.strip()):
+            w.append("source = 'gem' AND ref_no = %s"); p.append(q.strip().upper())
         elif tq := tsquery(q):
             w.append("tsv @@ to_tsquery('simple', %s)"); p.append(tq)
     if source:
@@ -174,6 +180,16 @@ def tender(response: Response, source: str, tender_id: str):
         row["bids_list"] = [{"bidder": b.get("bidder_name"), "status": b.get("status"), "remarks": b.get("remarks"),
                              "submitted": b.get("submitted_date"), "stats": stats.get(b.get("bid_number"))}
                             for b in d.get("bids") or []]
+    if source == "gem":
+        with gem.connection() as c:
+            row["bids_list"] = [{"bidder": r["seller_name"], "status": r["status"], "submitted": r["participated_on"],
+                                 "remarks": " ".join(x for x in (r["bid_rank"], r["total_price"] and
+                                                                 f"Rs {r['total_price']:,.2f}") if x), "stats": None}
+                                for r in c.execute(
+                """SELECT seller_name, status, participated_on, bid_rank, total_price FROM silver.bid_evaluations
+                   WHERE tender_id = %s AND eval_kind = 'financial'
+                   ORDER BY nullif(regexp_replace(bid_rank, '\\D', '', 'g'), '')::int NULLS LAST, s_no""",
+                (int(tender_id),)).fetchall()]
     response.headers["Cache-Control"] = "public, max-age=300"
     return row
 
