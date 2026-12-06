@@ -10,6 +10,17 @@ from app.main import app, like, tsquery
 WS = os.environ.get("DATABASE_URL", "host=127.0.0.1 dbname=ws_trideep")
 
 
+def _db_ok():
+    try:
+        psycopg.connect(WS, connect_timeout=3).close()
+        return True
+    except psycopg.OperationalError:
+        return False
+
+
+needs_db = pytest.mark.skipif(not _db_ok(), reason="no workspace database (CI)")
+
+
 def test_tsquery():
     assert tsquery("Road  construction!") == "road:* & construction:*"
     assert tsquery("'; drop table --") == "drop:* & table:*"
@@ -20,6 +31,7 @@ def test_like_escapes_wildcards():
     assert like("50%_off") == "%50\\%\\_off%"
 
 
+@needs_db
 @pytest.mark.parametrize("raw, want", [
     ("09-Feb-2024 02:30 PM", "2024-02-09 14:30:00"),
     ("01-Feb-2025", "2025-02-01 00:00:00"),
@@ -33,6 +45,7 @@ def test_op_ts(raw, want):
     assert got == want
 
 
+@needs_db
 @pytest.mark.parametrize("raw, want", [
     ("INR 69,138,868", 69138868), ("31,88,963", 3188963), ("88652.38", 88652), ("NA", None), (None, None),
 ])
@@ -47,6 +60,7 @@ def client():
         yield c
 
 
+@needs_db
 def test_search_and_detail(client):
     r = client.get("/api/search", params={"q": "construction", "size": 5})
     assert r.status_code == 200
@@ -57,12 +71,14 @@ def test_search_and_detail(client):
     assert d.status_code == 200 and d.json()["tender_id"] == t["tender_id"]
 
 
+@needs_db
 def test_known_award(client):
     # Assam 2024_HD_37040_1: 4 bids, awarded INR 69,138,868 (checked against the portal record and the s1d MCP).
     d = client.get("/api/tender/gepnic-assamtenders/2024_HD_37040_1").json()
     assert d["award_value"] == 69138868 and d["bids"] == 4 and len(d["bids_list"]) == 4
 
 
+@needs_db
 def test_filters_validate(client):
     assert client.get("/api/search", params={"status": "bogus"}).status_code == 422
     assert client.get("/api/search", params={"size": 1000}).status_code == 422
@@ -70,6 +86,7 @@ def test_filters_validate(client):
     assert all(row["closing"] for row in r["rows"])
 
 
+@needs_db
 def test_api_is_read_only():
     from app.main import ws
     ws.open()
@@ -77,6 +94,7 @@ def test_api_is_read_only():
         c.execute("DELETE FROM op.sync_log WHERE false")
 
 
+@needs_db
 def test_atom_feed(client):
     r = client.get("/api/search", params={"q": "road", "sort": "updated", "size": 3, "format": "atom"})
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/atom+xml")

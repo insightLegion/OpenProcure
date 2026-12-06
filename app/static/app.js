@@ -8,8 +8,9 @@ let meta = null, lastOpener = null;
 // ₹ in Indian units: 4,20,00,000 -> "₹4.2 crore"
 function rupees(n) {
   if (n == null) return "";
-  if (n >= 1e7) return `₹${+(n / 1e7).toFixed(2)} crore`;
-  if (n >= 1e5) return `₹${+(n / 1e5).toFixed(2)} lakh`;
+  const two = (x) => x.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  if (n >= 1e7) return `₹${two(n / 1e7)} crore`;
+  if (n >= 1e5) return `₹${two(n / 1e5)} lakh`;
   return "₹" + Number(n).toLocaleString("en-IN");
 }
 const fmtDate = (s, time) => s ? new Date(s).toLocaleString("en-IN", time
@@ -102,8 +103,8 @@ async function run() {
 }
 
 function row(t) {
-  const value = t.award_value ? `${rupees(t.award_value)}<small>awarded</small>` : t.estimate ? `${rupees(t.estimate)}<small>estimate</small>` : "";
-  const meta = [portal(t.source), t.location, t.category, t.published && `Published ${fmtDate(t.published)}`, t.tender_id].filter(Boolean);
+  const value = t.award_value ? `${rupees(t.award_value)}<small>${t.source === "gem" ? "L1 offer" : "awarded"}</small>` : t.estimate ? `${rupees(t.estimate)}<small>estimate</small>` : "";
+  const meta = [portal(t.source), t.location, t.category, t.published && `Published ${fmtDate(t.published)}`, t.source === "gem" ? t.ref_no : t.tender_id].filter(Boolean);
   return `<li class="row" data-src="${esc(t.source)}" data-id="${esc(t.tender_id)}">
     <h2><a href="#" data-open>${esc(t.title || "Untitled tender")}</a></h2>
     <div class="buyer">${esc(t.org || "")}</div>
@@ -144,11 +145,13 @@ async function openDetail(src, id) {
   if (!r.ok) { $("#detail").innerHTML = `<p>This tender is not in the index any more.</p>`; return; }
   const t = await r.json();
   const facts = [
-    ["Buyer", t.org], ["Office", t.dept], ["Portal", portal(t.source)], ["Tender ID", t.tender_id], ["Reference", t.ref_no],
+    ["Buyer", t.org], ["Office", t.dept], ["Portal", portal(t.source)], ...(t.source === "gem" ? [["Bid number", t.ref_no]] : [["Tender ID", t.tender_id], ["Reference", t.ref_no]]),
     ["Category", [t.category, t.product].filter(Boolean).join(", ")], ["Type", t.tender_type], ["Stage", t.stage],
     ["Location", t.location], ["Published", fmtDate(t.published, true)], ["Bids close", fmtDate(t.closing, true)],
     ["Bids open", fmtDate(t.opening, true)], ["Estimate", rupees(t.estimate)], ["EMD", rupees(t.emd)],
-    ["Bids received", t.bids], ["Winner", t.winner], ["Awarded value", rupees(t.award_value)],
+    ["Bids received", t.bids], ...(t.source === "gem"
+      ? [["L1 seller", t.winner], ["L1 offer", rupees(t.award_value)]]
+      : [["Winner", t.winner], ["Awarded value", rupees(t.award_value)]]),
     ["Contract date", fmtDate(t.awarded_on)],
     ...Object.entries(t.details).map(([k, v]) => [k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()), v]),
   ].filter(([, v]) => v !== "" && v != null);
@@ -159,6 +162,7 @@ async function openDetail(src, id) {
       <td>${b.stats ? `${b.stats.wins} wins in ${b.stats.tenders} tenders (${b.stats.first_year}–${b.stats.last_year})<br>` : ""}
       ${b.bidder && b.bidder.length >= 3 ? `<button type="button" class="linkbtn" data-winner="${esc(b.bidder.slice(0, 100))}">See tenders this firm won</button>` : ""}</td></tr>`).join("")}
     </tbody></table>
+    ${t.source === "gem" ? `<p class="note">GeM shows the ranked offers. L1 is the lowest offer; the contract can differ.</p>` : ""}
     <p class="note">Bidder records are matched by the portal's bidder name. The same firm can appear under more than one name.</p>` : "";
   $("#detail").innerHTML = `${stamp(t)}
     <h2 id="d-title">${esc(t.title || "Untitled tender")}</h2>

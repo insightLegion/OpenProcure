@@ -158,6 +158,8 @@ legend { margin-bottom: .35rem; }
   .sync { white-space: normal; }
   .layout { grid-template-columns: 1fr; padding: 1rem; gap: 1rem; }
   .row { grid-template-columns: 1fr; }
+  .bar { flex-wrap: wrap; }
+  .feedlink { order: 3; flex-basis: 100%; margin: .2rem 0 0; }
   .side { grid-row: auto; grid-column: 1; flex-direction: row; justify-content: space-between; align-items: center; text-align: left; }
   .drawer { padding: 1.5rem 1.2rem 2.5rem; }
   .facts { grid-template-columns: 1fr; }

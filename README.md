@@ -1,8 +1,9 @@
 # OpenProcure
 
 One search for Indian government tenders: the central portals (CPPP eProcure, eTenders, Defence), 30+ state and
-union territory GePNIC portals, central PSUs (Coal India, NTPC, BHEL, IOCL and others) and the state portals of
-Andhra Pradesh, Telangana, Bihar, Gujarat and Chhattisgarh. About 19 million tenders from 2007 to now.
+union territory GePNIC portals, central PSUs (Coal India, NTPC, BHEL, IOCL and others), the state portals of
+Andhra Pradesh, Telangana, Bihar, Gujarat and Chhattisgarh, and GeM (Government e-Marketplace). About 24 million
+tenders and bids from 2007 to now.
 
 - Full-text search on title, buyer, office, place and reference, with word prefixes (`bridg` finds "bridge").
 - Filters: status (open, awarded, closed, cancelled), category, state or portal, estimated value, publish date,
@@ -16,7 +17,8 @@ Andhra Pradesh, Telangana, Bihar, Gujarat and Chhattisgarh. About 19 million ten
 ```
 scrape_hub (Postgres, read-only)          workspace database
   records: GePNIC/eProcure JSON  ──┐
-  mcp.state_tender               ──┼── etl/sync.py ──> op.tenders (one row per tender, GIN full-text index)
+  mcp.state_tender               ──┤
+gem (Postgres): silver.tenders   ──┼── etl/sync.py ──> op.tenders (one row per tender, GIN full-text index)
   eprocure.bid_index, bidder_stats ┘                    op.sources (portals, counts)
                                                               │
                                       app/main.py (FastAPI) ──┤── /api/search, /api/tender/{source}/{id}, /api/meta
@@ -36,14 +38,15 @@ uvicorn app.main:app --port 8000          # open http://localhost:8000
 pytest -q
 ```
 
-Settings: `DATABASE_URL` (default `host=127.0.0.1 dbname=ws_trideep`) and `HUB_DSN` (default
-`host=127.0.0.1 dbname=scrape_hub`). Passwords come from `~/.pgpass`, never from this repository. The API opens
+Settings: `DATABASE_URL` (default `host=127.0.0.1 dbname=ws_trideep`), `HUB_DSN` (default
+`host=127.0.0.1 dbname=scrape_hub`) and `GEM_DSN` (default `host=127.0.0.1 dbname=gem`). Passwords come from `~/.pgpass`, never from this repository. The API opens
 read-only sessions with a 15-second statement limit.
 
 ## Read the data with care
 
 - Amounts are as the portals publish them. An award is the contract value, not money spent.
 - Portals publish some impossible dates (a 2017 tender that "closes" in 2026). The sync sets these to empty.
+- GeM gives the L1 (lowest) offer of a bid. The contract can differ, so the app says "L1 offer", not "awarded".
 - Bidder records are matched by the name on the portal. One firm can have several names, and two firms can share one.
 
 ## Credits

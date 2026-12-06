@@ -68,3 +68,4 @@ CREATE INDEX IF NOT EXISTS tenders_source_pub ON op.tenders (source, published D
 CREATE INDEX IF NOT EXISTS tenders_estimate ON op.tenders (estimate DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS tenders_scraped ON op.tenders (scraped_at DESC);
 CREATE INDEX IF NOT EXISTS tenders_winner_trgm ON op.tenders USING gin (lower(winner) gin_trgm_ops) WHERE winner IS NOT NULL;
+CREATE INDEX IF NOT EXISTS tenders_gem_ref ON op.tenders (ref_no) WHERE source = 'gem';
