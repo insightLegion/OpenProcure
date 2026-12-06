@@ -1,0 +1,77 @@
+"""Run: pytest -q  (needs the workspace database with op.* from sql/schema.sql and a few synced rows)."""
+import os
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app, like, tsquery
+
+WS = os.environ.get("DATABASE_URL", "host=127.0.0.1 dbname=ws_trideep")
+
+
+def test_tsquery():
+    assert tsquery("Road  construction!") == "road:* & construction:*"
+    assert tsquery("'; drop table --") == "drop:* & table:*"
+    assert tsquery("!!!") is None
+
+
+def test_like_escapes_wildcards():
+    assert like("50%_off") == "%50\\%\\_off%"
+
+
+@pytest.mark.parametrize("raw, want", [
+    ("09-Feb-2024 02:30 PM", "2024-02-09 14:30:00"),
+    ("01-Feb-2025", "2025-02-01 00:00:00"),
+    ("2026-12-18", "2026-12-18 00:00:00"),
+    ("31-Feb-2022 10:00 AM", None),     # impossible portal date: NULL, not an error
+    ("NA", None),
+])
+def test_op_ts(raw, want):
+    with psycopg.connect(WS) as c:
+        got = c.execute("SELECT op.ts(%s)::text", (raw,)).fetchone()[0]
+    assert got == want
+
+
+@pytest.mark.parametrize("raw, want", [
+    ("INR 69,138,868", 69138868), ("31,88,963", 3188963), ("88652.38", 88652), ("NA", None), (None, None),
+])
+def test_op_rupees(raw, want):
+    with psycopg.connect(WS) as c:
+        assert c.execute("SELECT op.rupees(%s)", (raw,)).fetchone()[0] == want
+
+
+@pytest.fixture(scope="module")
+def client():
+    with TestClient(app) as c:
+        yield c
+
+
+def test_search_and_detail(client):
+    r = client.get("/api/search", params={"q": "construction", "size": 5})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["rows"] and body["total"] >= len(body["rows"])
+    t = body["rows"][0]
+    d = client.get(f"/api/tender/{t['source']}/{t['tender_id']}")
+    assert d.status_code == 200 and d.json()["tender_id"] == t["tender_id"]
+
+
+def test_known_award(client):
+    # Assam 2024_HD_37040_1: 4 bids, awarded INR 69,138,868 (checked against the portal record and the s1d MCP).
+    d = client.get("/api/tender/gepnic-assamtenders/2024_HD_37040_1").json()
+    assert d["award_value"] == 69138868 and d["bids"] == 4 and len(d["bids_list"]) == 4
+
+
+def test_filters_validate(client):
+    assert client.get("/api/search", params={"status": "bogus"}).status_code == 422
+    assert client.get("/api/search", params={"size": 1000}).status_code == 422
+    r = client.get("/api/search", params={"status": "open", "sort": "closing", "size": 3}).json()
+    assert all(row["closing"] for row in r["rows"])
+
+
+def test_api_is_read_only():
+    from app.main import ws
+    ws.open()
+    with ws.connection() as c, pytest.raises(psycopg.errors.ReadOnlySqlTransaction):
+        c.execute("DELETE FROM op.sync_log WHERE false")

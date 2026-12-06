@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenProcure: search Indian government tenders</title>
+<meta name="description" content="Search tenders from central and state e-procurement portals of India in one place.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%231F2A6B'/><path d='M9 16h14M16 9v14' stroke='white' stroke-width='3'/></svg>">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./" aria-label="OpenProcure home">Open<b>Procure</b></a>
+  <form id="search" class="search" role="search">
+    <label for="q" class="sr">Search tenders</label>
+    <input id="q" name="q" type="search" autocomplete="off" placeholder="Search title, buyer, place or tender ID" maxlength="200">
+    <button type="submit">Search</button>
+  </form>
+  <p id="sync" class="sync" aria-live="polite"></p>
+</header>
+
+<div id="banner" class="banner" hidden>
+  <span>New tenders came in since you opened this page.</span>
+  <button type="button" id="reload">Show them</button>
+</div>
+
+<main class="layout">
+  <aside class="filters" aria-label="Filters">
+    <details id="filters-box" open>
+      <summary>Filters</summary>
+      <form id="filters">
+        <fieldset>
+          <legend>Status</legend>
+          <div class="seg" role="radiogroup">
+            <label><input type="radio" name="status" value="all" checked> All</label>
+            <label><input type="radio" name="status" value="open"> Open</label>
+            <label><input type="radio" name="status" value="awarded"> Awarded</label>
+            <label><input type="radio" name="status" value="closed"> Closed</label>
+            <label><input type="radio" name="status" value="cancelled"> Cancelled</label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Category</legend>
+          <div id="cats" class="checks"></div>
+        </fieldset>
+        <label class="field">State or portal
+          <select id="state" name="state">
+            <option value="">All of India</option>
+          </select>
+        </label>
+        <fieldset class="pair">
+          <legend>Estimated value (₹ lakh)</legend>
+          <label><span class="sr">Minimum</span><input type="number" name="min_lakh" min="0" step="any" placeholder="From"></label>
+          <label><span class="sr">Maximum</span><input type="number" name="max_lakh" min="0" step="any" placeholder="To"></label>
+        </fieldset>
+        <fieldset class="pair">
+          <legend>Published</legend>
+          <label><span class="sr">From date</span><input type="date" name="published_from"></label>
+          <label><span class="sr">To date</span><input type="date" name="published_to"></label>
+        </fieldset>
+        <label class="field">Buyer contains
+          <input type="text" name="org" minlength="3" maxlength="100" placeholder="e.g. Public Works">
+        </label>
+        <label class="field">Winner contains
+          <input type="text" name="winner" minlength="3" maxlength="100" placeholder="Firm name">
+        </label>
+        <div class="actions">
+          <button type="submit">Apply filters</button>
+          <button type="reset" class="quiet">Clear all</button>
+        </div>
+      </form>
+    </details>
+  </aside>
+
+  <section class="results" aria-labelledby="count">
+    <div class="quick" id="quick"></div>
+    <div class="bar">
+      <h1 id="count" aria-live="polite">Loading tenders</h1>
+      <label class="sort">Sort
+        <select id="sort">
+          <option value="newest">Newest first</option>
+          <option value="closing">Closing soonest</option>
+          <option value="value">Highest estimate</option>
+          <option value="awarded">Highest award</option>
+          <option value="updated">Recently updated</option>
+        </select>
+      </label>
+    </div>
+    <ol id="list" class="list"></ol>
+    <nav class="pager" aria-label="Pages">
+      <button type="button" id="prev" class="quiet">Previous</button>
+      <span id="pageinfo"></span>
+      <button type="button" id="next" class="quiet">Next</button>
+    </nav>
+  </section>
+</main>
+
+<div id="scrim" class="scrim" hidden></div>
+<aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="d-title" hidden tabindex="-1">
+  <button type="button" id="close" class="close" aria-label="Close details">×</button>
+  <div id="detail"></div>
+</aside>
+
+<footer class="foot">
+  Data: public records of central and state e-procurement portals, collected by S1D Labs. Values are as the portals publish them;
+  an award is the contract value, not money spent. Check each tender on its portal before you act on it.
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,218 @@
+// OpenProcure client: URL query string <-> filters <-> /api/search. No framework, no build step.
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const LAST_VISIT = localStorage.getItem("op-last-visit");
+localStorage.setItem("op-last-visit", new Date().toISOString());
+let meta = null, lastOpener = null;
+
+// ₹ in Indian units: 4,20,00,000 -> "₹4.2 crore"
+function rupees(n) {
+  if (n == null) return "";
+  if (n >= 1e7) return `₹${+(n / 1e7).toFixed(2)} crore`;
+  if (n >= 1e5) return `₹${+(n / 1e5).toFixed(2)} lakh`;
+  return "₹" + Number(n).toLocaleString("en-IN");
+}
+const fmtDate = (s, time) => s ? new Date(s).toLocaleString("en-IN", time
+  ? { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }
+  : { day: "numeric", month: "short", year: "numeric" }) : "";
+function ago(s) {
+  const m = Math.round((Date.now() - new Date(s)) / 60000);
+  return m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
+}
+
+function stamp(t) {
+  if (t.closing && new Date(t.closing) > Date.now()) {
+    const days = Math.floor((new Date(t.closing) - Date.now()) / 864e5);
+    const txt = days === 0 ? "Closes today" : days === 1 ? "Closes tomorrow" : days < 8 ? `Closes in ${days} days` : `Closes ${fmtDate(t.closing)}`;
+    return `<span class="stamp ${days < 3 ? "soon" : "open"}">${txt}</span>`;
+  }
+  if (t.winner || t.award_value) return `<span class="stamp won">Awarded</span>`;
+  if (t.stage === "Cancelled") return `<span class="stamp plain">Cancelled</span>`;
+  return `<span class="stamp plain">${esc(t.stage || "Closed")}</span>`;
+}
+const portal = (src) => meta?.sources.find((s) => s.source === src)?.label || src;
+
+// ---- URL state -------------------------------------------------------------------------------------------------
+const FIELDS = ["q", "status", "state", "min_lakh", "max_lakh", "published_from", "published_to", "org", "winner", "sort", "page", "since"];
+function readUrl() {
+  const u = new URLSearchParams(location.search);
+  const s = Object.fromEntries(FIELDS.map((k) => [k, u.get(k) || ""]));
+  s.category = u.getAll("category");
+  return s;
+}
+function writeUrl(s, push = true) {
+  const u = new URLSearchParams();
+  for (const k of FIELDS) if (s[k] && !(k === "status" && s[k] === "all") && !(k === "sort" && s[k] === "newest") && !(k === "page" && s[k] == 1)) u.set(k, s[k]);
+  for (const c of s.category || []) u.append("category", c);
+  history[push ? "pushState" : "replaceState"](null, "", u.toString() ? `?${u}` : location.pathname);
+}
+function formToState() {
+  const f = new FormData($("#filters"));
+  return {
+    q: $("#q").value.trim(), status: f.get("status"), state: $("#state").value, category: f.getAll("category"),
+    min_lakh: f.get("min_lakh"), max_lakh: f.get("max_lakh"), published_from: f.get("published_from"),
+    published_to: f.get("published_to"), org: f.get("org").trim(), winner: f.get("winner").trim(),
+    sort: $("#sort").value, page: 1, since: readUrl().since,
+  };
+}
+function stateToForm(s) {
+  $("#q").value = s.q;
+  const f = $("#filters");
+  f.status.value = s.status || "all";
+  for (const el of f.querySelectorAll("[name=category]")) el.checked = s.category.includes(el.value);
+  for (const k of ["min_lakh", "max_lakh", "published_from", "published_to", "org", "winner"]) f[k].value = s[k];
+  $("#state").value = s.state;
+  $("#sort").value = s.sort || "newest";
+}
+
+// ---- search ------------------------------------------------------------------------------------------------------
+async function run() {
+  const s = readUrl();
+  stateToForm(s);
+  renderQuick(s);
+  const p = new URLSearchParams();
+  for (const k of ["q", "status", "published_from", "published_to", "org", "winner", "sort", "page", "since"]) if (s[k]) p.set(k, s[k]);
+  for (const c of s.category) p.append("category", c);
+  if (s.state) { const [kind, v] = s.state.split(":"); p.append(kind, v); }
+  if (s.min_lakh) p.set("min_value", Math.round(s.min_lakh * 1e5));
+  if (s.max_lakh) p.set("max_value", Math.round(s.max_lakh * 1e5));
+  $("#count").textContent = "Searching";
+  $("#list").setAttribute("aria-busy", "true");
+  let data;
+  try {
+    const r = await fetch(`/api/search?${p}`);
+    if (!r.ok) throw new Error((await r.json()).detail?.[0]?.msg || r.statusText);
+    data = await r.json();
+  } catch (e) {
+    $("#count").textContent = "Search failed";
+    $("#list").innerHTML = `<li class="empty">The search did not run: ${esc(e.message)}. Change the filters and try again.</li>`;
+    return;
+  } finally { $("#list").removeAttribute("aria-busy"); }
+  const n = data.total.toLocaleString("en-IN") + (data.capped ? "+" : "");
+  $("#count").textContent = `${n} ${data.total === 1 ? "tender" : "tenders"}`;
+  $("#list").innerHTML = data.rows.length ? data.rows.map(row).join("")
+    : `<li class="empty">No tenders match. Remove a filter or use fewer words.</li>`;
+  const page = data.page, last = Math.ceil(data.total / data.size);
+  $("#prev").disabled = page <= 1;
+  $("#next").disabled = page >= Math.min(last, 200);
+  $("#pageinfo").textContent = data.total ? `Page ${page} of ${Math.min(last, 200).toLocaleString("en-IN")}${data.capped ? "+" : ""}` : "";
+}
+
+function row(t) {
+  const value = t.award_value ? `${rupees(t.award_value)}<small>awarded</small>` : t.estimate ? `${rupees(t.estimate)}<small>estimate</small>` : "";
+  const meta = [portal(t.source), t.location, t.category, t.published && `Published ${fmtDate(t.published)}`, t.tender_id].filter(Boolean);
+  return `<li class="row" data-src="${esc(t.source)}" data-id="${esc(t.tender_id)}">
+    <h2><a href="#" data-open>${esc(t.title || "Untitled tender")}</a></h2>
+    <div class="buyer">${esc(t.org || "")}</div>
+    <div class="meta">${meta.map((m) => `<span>${esc(m)}</span>`).join("")}</div>
+    <div class="side"><div class="amount">${value}</div>${stamp(t)}</div>
+  </li>`;
+}
+
+function renderQuick(s) {
+  const chips = [
+    ["Open now", { status: "open", sort: "closing" }],
+    ["Over ₹10 crore", { min_lakh: "1000" }],
+    ["Awarded this year", { status: "awarded", published_from: `${new Date().getFullYear()}-01-01` }],
+  ];
+  if (LAST_VISIT) chips.push(["Updated since your last visit", { since: LAST_VISIT, sort: "updated" }]);
+  $("#quick").innerHTML = chips.map(([label, v], i) => {
+    const on = Object.entries(v).every(([k, x]) => s[k] === x);
+    return `<button type="button" data-chip="${i}" aria-pressed="${on}">${esc(label)}</button>`;
+  }).join("");
+  $("#quick").onclick = (e) => {
+    const b = e.target.closest("[data-chip]"); if (!b) return;
+    const [, v] = chips[b.dataset.chip];
+    const cur = readUrl();
+    const on = b.getAttribute("aria-pressed") === "true";
+    for (const [k, x] of Object.entries(v)) cur[k] = on ? "" : x;
+    cur.page = 1;
+    writeUrl(cur); run();
+  };
+}
+
+// ---- detail drawer -----------------------------------------------------------------------------------------------
+async function openDetail(src, id) {
+  lastOpener = document.activeElement;
+  $("#scrim").hidden = false; $("#drawer").hidden = false;
+  $("#detail").innerHTML = `<p class="note">Loading tender ${esc(id)}</p>`;
+  $("#drawer").focus();
+  const r = await fetch(`/api/tender/${encodeURIComponent(src)}/${encodeURIComponent(id)}`);
+  if (!r.ok) { $("#detail").innerHTML = `<p>This tender is not in the index any more.</p>`; return; }
+  const t = await r.json();
+  const facts = [
+    ["Buyer", t.org], ["Office", t.dept], ["Portal", portal(t.source)], ["Tender ID", t.tender_id], ["Reference", t.ref_no],
+    ["Category", [t.category, t.product].filter(Boolean).join(", ")], ["Type", t.tender_type], ["Stage", t.stage],
+    ["Location", t.location], ["Published", fmtDate(t.published, true)], ["Bids close", fmtDate(t.closing, true)],
+    ["Bids open", fmtDate(t.opening, true)], ["Estimate", rupees(t.estimate)], ["EMD", rupees(t.emd)],
+    ["Bids received", t.bids], ["Winner", t.winner], ["Awarded value", rupees(t.award_value)],
+    ["Contract date", fmtDate(t.awarded_on)],
+    ...Object.entries(t.details).map(([k, v]) => [k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()), v]),
+  ].filter(([, v]) => v !== "" && v != null);
+  const bids = t.bids_list.length ? `<h3>Bids (${t.bids_list.length})</h3>
+    <table class="bids"><thead><tr><th>Bidder</th><th>Result</th><th>Record on all portals</th></tr></thead><tbody>
+    ${t.bids_list.map((b) => `<tr class="${/AOC/.test(b.status) && /Accepted/.test(b.status) ? "win" : ""}">
+      <td>${esc(b.bidder)}</td><td>${esc(b.status)}${b.remarks ? `<br><span class="note">${esc(b.remarks)}</span>` : ""}</td>
+      <td>${b.stats ? `${b.stats.wins} wins in ${b.stats.tenders} tenders (${b.stats.first_year}–${b.stats.last_year})<br>` : ""}
+      ${b.bidder && b.bidder.length >= 3 ? `<button type="button" class="linkbtn" data-winner="${esc(b.bidder.slice(0, 100))}">See tenders this firm won</button>` : ""}</td></tr>`).join("")}
+    </tbody></table>
+    <p class="note">Bidder records are matched by the portal's bidder name. The same firm can appear under more than one name.</p>` : "";
+  $("#detail").innerHTML = `${stamp(t)}
+    <h2 id="d-title">${esc(t.title || "Untitled tender")}</h2>
+    <dl class="facts">${facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+    ${bids}
+    ${t.url ? `<a class="source-link" href="${esc(t.url)}" target="_blank" rel="noopener">Open on the portal</a>
+      <p class="note">Portal links can expire. If it does not open, search the tender ID on ${esc(new URL(t.url).host)}.</p>` : ""}
+    <p class="note">Last read from the portal ${esc(fmtDate(t.scraped_at, true))}.</p>`;
+}
+function closeDetail() {
+  $("#scrim").hidden = true; $("#drawer").hidden = true;
+  lastOpener?.focus();
+}
+
+// ---- meta, live updates ------------------------------------------------------------------------------------------
+async function loadMeta(first) {
+  const m = await (await fetch("/api/meta")).json();
+  if (!first && meta && m.synced_at !== meta.synced_at && m.tenders !== meta.tenders) $("#banner").hidden = false;
+  meta = m;
+  $("#sync").textContent = m.synced_at ? `${m.tenders.toLocaleString("en-IN")} tenders, ${m.open_now.toLocaleString("en-IN")} open. Synced ${ago(m.synced_at)}` : "";
+  if (!first) return;
+  const states = {};
+  for (const s of m.sources) states[s.state] = (states[s.state] || 0) + Number(s.tenders || 0);
+  const opt = (v, label, n) => `<option value="${esc(v)}">${esc(label)} (${Number(n).toLocaleString("en-IN")})</option>`;
+  $("#state").insertAdjacentHTML("beforeend",
+    `<optgroup label="States and Union">${Object.entries(states).sort().map(([s, n]) => opt(`state:${s}`, s, n)).join("")}</optgroup>
+     <optgroup label="Portals">${[...m.sources].sort((a, b) => a.label.localeCompare(b.label)).map((s) => opt(`source:${s.source}`, s.label, s.tenders)).join("")}</optgroup>`);
+  $("#cats").innerHTML = m.categories.map((c) => `<label><input type="checkbox" name="category" value="${esc(c)}"> ${esc(c)}</label>`).join("");
+}
+
+// ---- events ------------------------------------------------------------------------------------------------------
+function submit(e) { e.preventDefault(); writeUrl(formToState()); run(); }
+$("#search").addEventListener("submit", submit);
+$("#filters").addEventListener("submit", submit);
+$("#filters").addEventListener("change", (e) => { if (e.target.type === "radio" || e.target.type === "checkbox" || e.target.tagName === "SELECT") submit(e); });
+$("#filters").addEventListener("reset", () => { history.pushState(null, "", location.pathname); setTimeout(run); });
+$("#sort").addEventListener("change", submit);
+$("#prev").onclick = () => { const s = readUrl(); s.page = Math.max(1, (+s.page || 1) - 1); writeUrl(s); run(); scrollTo(0, 0); };
+$("#next").onclick = () => { const s = readUrl(); s.page = (+s.page || 1) + 1; writeUrl(s); run(); scrollTo(0, 0); };
+$("#reload").onclick = () => { $("#banner").hidden = true; run(); };
+$("#list").addEventListener("click", (e) => {
+  const li = e.target.closest(".row"); if (!li) return;
+  e.preventDefault(); openDetail(li.dataset.src, li.dataset.id);
+});
+$("#detail").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-winner]"); if (!b) return;
+  closeDetail();
+  writeUrl({ ...readUrl(), q: "", winner: b.dataset.winner, status: "awarded", page: 1, sort: "awarded", category: [] }); run();
+});
+$("#close").onclick = closeDetail;
+$("#scrim").onclick = closeDetail;
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("#drawer").hidden) closeDetail();
+  if (e.key === "/" && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $("#q").focus(); }
+});
+addEventListener("popstate", run);
+if (matchMedia("(max-width: 860px)").matches) $("#filters-box").open = false;
+
+loadMeta(true).then(run);
+setInterval(() => loadMeta(false), 60000);

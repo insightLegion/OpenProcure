@@ -1,0 +1,176 @@
+"""OpenProcure API: search tenders of every portal in op.tenders; detail with the bid list from scrape_hub.
+
+Run: uvicorn app.main:app --port 8000  (env DATABASE_URL, HUB_DSN; defaults: the box's local Postgres)"""
+import os
+import pathlib
+import re
+from contextlib import asynccontextmanager
+from datetime import date, datetime
+from typing import Literal
+
+from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi.staticfiles import StaticFiles
+from psycopg import sql
+from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
+
+# Read-only sessions with a time limit: the API can never write, and one slow query cannot hold a connection.
+OPTS = "-c default_transaction_read_only=on -c statement_timeout=15000"
+ws = ConnectionPool(os.environ.get("DATABASE_URL", "host=127.0.0.1 dbname=ws_trideep"), min_size=1, max_size=10,
+                    kwargs={"options": OPTS, "row_factory": dict_row, "autocommit": True}, open=False)
+hub = ConnectionPool(os.environ.get("HUB_DSN", "host=127.0.0.1 dbname=scrape_hub"), min_size=0, max_size=4,
+                     kwargs={"options": OPTS, "row_factory": dict_row, "autocommit": True}, open=False)
+
+@asynccontextmanager
+async def lifespan(_):
+    ws.open()
+    hub.open()
+    yield
+    ws.close()
+    hub.close()
+
+
+app = FastAPI(title="OpenProcure", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan)
+
+
+COLS = sql.SQL("""source, tender_id, title, org, dept, ref_no, location, category, product, tender_type, stage,
+  published, closing, opening, estimate, emd, award_value, awarded_on, bids, winner, url, scraped_at""")
+COUNT_CAP = 10_000
+TENDER_ID = re.compile(r"\d{4}_[A-Za-z0-9]+_\d+_\d+")
+
+
+def tsquery(q: str) -> str | None:
+    """'Road  construction!' -> 'road:* & construction:*' (every word, as a prefix). None when no word is left."""
+    words = re.findall(r"\w+", q.lower())
+    return " & ".join(f"{w}:*" for w in words[:12]) or None
+
+
+def like(s: str) -> str:
+    """Text for LIKE '%...%' with the LIKE wildcards of the input taken literally."""
+    return "%" + s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+def where_clause(q, source, state, category, status, min_value, max_value, published_from, published_to, winner, org,
+                 since):
+    w, p = [], []
+    if q:
+        if TENDER_ID.fullmatch(q.strip()):
+            w.append("tender_id = %s"); p.append(q.strip())
+        elif tq := tsquery(q):
+            w.append("tsv @@ to_tsquery('simple', %s)"); p.append(tq)
+    if source:
+        w.append("source = ANY(%s)"); p.append(source)
+    if state:
+        w.append("source IN (SELECT source FROM op.sources WHERE state = ANY(%s))"); p.append(state)
+    if category:
+        w.append("category = ANY(%s)"); p.append(category)
+    if status == "open":
+        w.append("closing >= now()")
+    elif status == "closed":
+        w.append("closing < now() AND winner IS NULL AND award_value IS NULL AND stage IS DISTINCT FROM 'Cancelled'")
+    elif status == "awarded":
+        w.append("(winner IS NOT NULL OR award_value IS NOT NULL)")
+    elif status == "cancelled":
+        w.append("stage = 'Cancelled'")
+    if min_value is not None:
+        w.append("estimate >= %s"); p.append(min_value)
+    if max_value is not None:
+        w.append("estimate <= %s"); p.append(max_value)
+    if published_from:
+        w.append("published >= %s"); p.append(published_from)
+    if published_to:
+        w.append("published < %s::date + 1"); p.append(published_to)
+    if winner:
+        w.append("lower(winner) LIKE %s"); p.append(like(winner.lower()))
+    if org:
+        w.append("org ILIKE %s"); p.append(like(org))
+    if since:
+        w.append("scraped_at > %s"); p.append(since)
+    return sql.SQL(" AND ".join(w) or "true"), p
+
+
+ORDER = {
+    "newest": "published DESC NULLS LAST, tender_id DESC",
+    "closing": "closing ASC NULLS LAST, tender_id",
+    "value": "estimate DESC NULLS LAST, tender_id",
+    "awarded": "award_value DESC NULLS LAST, tender_id",
+    "updated": "scraped_at DESC NULLS LAST, tender_id",
+}
+
+
+@app.get("/api/search")
+def search(response: Response,
+           q: str | None = Query(None, max_length=200),
+           source: list[str] = Query([]), state: list[str] = Query([]), category: list[str] = Query([]),
+           status: Literal["all", "open", "closed", "awarded", "cancelled"] = "all",
+           min_value: int | None = Query(None, ge=0), max_value: int | None = Query(None, ge=0),
+           published_from: date | None = None, published_to: date | None = None,
+           winner: str | None = Query(None, min_length=3, max_length=100),
+           org: str | None = Query(None, min_length=3, max_length=100),
+           since: datetime | None = None,
+           sort: Literal["newest", "closing", "value", "awarded", "updated"] = "newest",
+           page: int = Query(1, ge=1, le=200), size: int = Query(25, ge=1, le=100)):
+    where, params = where_clause(q, source, state, category, status, min_value, max_value, published_from,
+                                 published_to, winner, org, since)
+    # Open tenders sorted by closing: soonest deadline first. Others "closing" makes little sense, so newest.
+    order = sql.SQL(ORDER[sort])
+    with ws.connection() as c:
+        rows = c.execute(sql.SQL("SELECT {} FROM op.tenders WHERE {} ORDER BY {} LIMIT %s OFFSET %s").format(
+            COLS, where, order), params + [size, (page - 1) * size]).fetchall()
+        # Exact counts of millions of rows are slow; the count stops at COUNT_CAP and the UI shows "10,000+".
+        total = c.execute(sql.SQL("SELECT count(*) AS n FROM (SELECT 1 FROM op.tenders WHERE {} LIMIT %s) x").format(
+            where), params + [COUNT_CAP + 1]).fetchone()["n"]
+    response.headers["Cache-Control"] = "public, max-age=60"
+    return {"total": min(total, COUNT_CAP), "capped": total > COUNT_CAP, "page": page, "size": size, "rows": rows}
+
+
+DETAIL_FIELDS = ["tender_fee", "emd_fee_type", "period_of_work_days", "bid_validity_days", "pre_bid_meeting_date",
+                 "pre_bid_meeting_place", "bid_opening_place", "tia_address", "no_of_covers",
+                 "payment_mode", "form_of_contract", "contract_type", "sub_category", "pincode"]
+
+
+@app.get("/api/tender/{source}/{tender_id}")
+def tender(response: Response, source: str, tender_id: str):
+    with ws.connection() as c:
+        row = c.execute(sql.SQL("SELECT {} FROM op.tenders WHERE source = %s AND tender_id = %s").format(COLS),
+                        (source, tender_id)).fetchone()
+    if not row:
+        raise HTTPException(404, "tender not found")
+    row["bids_list"], row["details"] = [], {}
+    if source.startswith(("gepnic-", "eprocure-")):
+        with hub.connection() as c:
+            rec = c.execute("SELECT data->'details' AS d FROM records WHERE project = %s AND record_id = %s",
+                            (source, tender_id)).fetchone()
+            stats = {r["bid_number"]: r for r in c.execute(
+                """SELECT b.bid_number, s.tenders, s.wins, s.l1s, s.first_year, s.last_year
+                   FROM eprocure.bid_index b JOIN eprocure.bid_projects p USING (pid)
+                   LEFT JOIN eprocure.bidder_stats s USING (bidder_id)
+                   WHERE p.project = %s AND b.tender_id = %s""", (source, tender_id)).fetchall()}
+        d = (rec or {}).get("d") or {}
+        f = d.get("fields") or {}
+        row["details"] = {k: f[k] for k in DETAIL_FIELDS if f.get(k) not in (None, "", "NA", "Nil")}
+        row["bids_list"] = [{"bidder": b.get("bidder_name"), "status": b.get("status"), "remarks": b.get("remarks"),
+                             "submitted": b.get("submitted_date"), "stats": stats.get(b.get("bid_number"))}
+                            for b in d.get("bids") or []]
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return row
+
+
+@app.get("/api/meta")
+def meta(response: Response):
+    with ws.connection() as c:
+        sources = c.execute("SELECT * FROM op.sources ORDER BY tenders DESC").fetchall()
+        last = c.execute("SELECT max(at) AS at FROM op.sync_log").fetchone()["at"]
+    response.headers["Cache-Control"] = "public, max-age=30"
+    return {"sources": sources, "synced_at": last, "categories": ["Goods", "Services", "Works"],
+            "tenders": sum(s["tenders"] or 0 for s in sources), "open_now": sum(s["open_now"] or 0 for s in sources)}
+
+
+@app.get("/api/health")
+def health():
+    with ws.connection() as c:
+        c.execute("SELECT 1")
+    return {"ok": True}
+
+
+app.mount("/", StaticFiles(directory=pathlib.Path(__file__).parent / "static", html=True), name="static")
