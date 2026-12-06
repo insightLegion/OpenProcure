@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenProcure ledger</title>
+<meta name="description" content="A keyboard-first table of Indian government tenders. A project of S1D Labs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Mukta:wght@500;700;800&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="c.css">
+<link rel="icon" href="../brand/favicon-32.png" sizes="32x32">
+</head>
+<body>
+<header class="top">
+  <a href="https://labs.s1d.me" class="logo"><img src="../brand/wordmark-dark-96.png" alt="s1d labs" height="20"></a>
+  <span class="name">OpenProcure ledger</span>
+  <form id="cmd" class="cmd" role="search">
+    <label for="q" class="sr">Search with filters, for example: road status:open state:assam min:50l</label>
+    <span class="prompt" aria-hidden="true">›</span>
+    <input id="q" type="search" autocomplete="off" spellcheck="false" maxlength="300" placeholder="road status:open state:assam min:50l sort:closing">
+  </form>
+  <span class="clock" id="clock" aria-live="polite"></span>
+</header>
+<p class="help" id="help">
+  Filters: <button type="button" data-tok="status:open">status:open</button> <button type="button" data-tok="status:awarded">status:awarded</button>
+  <button type="button" data-tok="state:">state:name</button> <button type="button" data-tok="cat:works">cat:works</button>
+  <button type="button" data-tok="min:1cr">min:1cr</button> <button type="button" data-tok="max:50l">max:50l</button>
+  <button type="button" data-tok="buyer:">buyer:word</button> <button type="button" data-tok="winner:">winner:word</button>
+  <span class="keys">Keys: <kbd>/</kbd> search, <kbd>j</kbd> <kbd>k</kbd> move, <kbd>Enter</kbd> open, <kbd>n</kbd> <kbd>p</kbd> page, <kbd>Esc</kbd> close</span>
+</p>
+<main class="grid">
+  <div class="tablewrap">
+    <table class="led" aria-describedby="status">
+      <thead><tr>
+        <th scope="col" class="c-st"><span class="sr">State of the tender</span></th>
+        <th scope="col"><button type="button" data-sort="closing">Closes</button></th>
+        <th scope="col">Tender and buyer</th>
+        <th scope="col">Where</th>
+        <th scope="col" class="num"><button type="button" data-sort="value">Estimate</button></th>
+        <th scope="col" class="num"><button type="button" data-sort="awarded">Award</button></th>
+        <th scope="col" class="num">Bids</th>
+        <th scope="col"><button type="button" data-sort="newest">Published</button></th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <aside class="panel" id="panel" hidden aria-labelledby="p-title" tabindex="-1"></aside>
+</main>
+<footer class="bar">
+  <span id="status" aria-live="polite"></span>
+  <span class="pg"><button type="button" id="prev">Prev</button><button type="button" id="next">Next</button></span>
+  <nav class="designs" aria-label="Designs">Designs <a data-design href="../">A</a> <a data-design href="../b/">B</a> <a data-design href="./" aria-current="page">C</a></nav>
+  <span class="credit">made by <a href="https://github.com/insightLegion">trideep</a></span>
+</footer>
+<script src="../core.js"></script>
+<script src="c.js"></script>
+</body>
+</html>

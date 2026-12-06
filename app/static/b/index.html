@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenProcure: find a government tender</title>
+<meta name="description" content="Search tenders from central and state e-procurement portals of India. A project of S1D Labs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700;800&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="b.css">
+<link rel="icon" href="../brand/favicon-32.png" sizes="32x32">
+</head>
+<body>
+<header class="top">
+  <a href="https://labs.s1d.me" class="logo"><picture><source srcset="../brand/wordmark-dark-96.png" media="(prefers-color-scheme: dark)"><img src="../brand/wordmark-96.png" alt="s1d labs" height="22"></picture></a>
+  <a href="./" class="name">OpenProcure</a>
+</header>
+
+<main class="wrap">
+  <section class="ask" id="ask">
+    <h1>Find a government tender</h1>
+    <p class="sub" id="sub">Tenders from central and state portals, in one place.</p>
+    <form id="search" role="search">
+      <label for="q" class="sr">Search tenders</label>
+      <input id="q" type="search" autocomplete="off" maxlength="200" placeholder="What do you supply or build?">
+      <button type="submit">Search</button>
+    </form>
+    <div class="intents" id="intents">
+      <button type="button" data-set='{"status":"open","sort":"closing"}'>Open for bids</button>
+      <button type="button" data-set='{"status":"awarded","sort":"awarded"}'>Biggest awards</button>
+      <button type="button" data-set='{"sort":"newest"}'>Newest</button>
+    </div>
+  </section>
+
+  <section class="results" id="results" hidden aria-labelledby="count">
+    <div class="tools">
+      <h2 id="count" aria-live="polite"></h2>
+      <label><span class="sr">Status</span><select id="status">
+        <option value="">Any status</option><option value="open">Open for bids</option><option value="awarded">Awarded</option><option value="closed">Closed</option>
+      </select></label>
+      <label><span class="sr">State</span><select id="state"><option value="">All of India</option></select></label>
+      <label><span class="sr">Sort</span><select id="sort">
+        <option value="newest">Newest</option><option value="closing">Closing soon</option><option value="value">Highest value</option><option value="awarded">Biggest award</option>
+      </select></label>
+      <button type="button" class="more-btn" id="more-btn" aria-expanded="false" aria-controls="more">More filters</button>
+    </div>
+    <form class="more" id="more" hidden>
+      <label>Value at least (₹ lakh)<input type="number" id="min_lakh" min="0" step="any"></label>
+      <label>Buyer contains<input type="text" id="org" minlength="3" maxlength="100" placeholder="e.g. Railway"></label>
+      <button type="submit">Apply</button>
+    </form>
+    <ol class="cards" id="cards"></ol>
+    <button type="button" class="load" id="load" hidden>Show more tenders</button>
+  </section>
+  <p class="note" id="sample" hidden></p>
+</main>
+
+<footer class="foot">
+  <p>A project of S1D Labs. Values are as the portals publish them. Check each tender on its portal before you act.</p>
+  <nav class="designs" aria-label="Designs">Designs <a data-design href="../">A</a> <a data-design href="./" aria-current="page">B</a> <a data-design href="../c/">C</a></nav>
+  <p class="credit">made by <a href="https://github.com/insightLegion">trideep</a></p>
+</footer>
+<script src="../core.js"></script>
+<script src="b.js"></script>
+</body>
+</html>

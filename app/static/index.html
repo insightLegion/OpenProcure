@@ -27,7 +27,7 @@ document.documentElement.dataset.theme = localStorage.getItem("op-theme") || (ma
   <nav class="nav" aria-label="Sections">
     <a href="?status=open&amp;sort=closing">Open now</a>
     <a href="?status=awarded&amp;sort=awarded">Biggest awards</a>
-    <a href="/api/docs">API</a>
+    <a href="api/docs" class="live-only">API</a>
   </nav>
   <div class="mode" role="group" aria-label="Colour theme">
     <button type="button" data-mode="paper">Paper</button><button type="button" data-mode="night">Night</button>
@@ -56,6 +56,8 @@ document.documentElement.dataset.theme = localStorage.getItem("op-theme") || (ma
       <p class="figure-label">tenders from <b id="n-portals">all</b> portals</p>
       <p class="fine">One row is one tender notice. Values are as the portals publish them. An award is the contract value, not money spent.</p>
     </div>
+    <p class="sample" id="sample" hidden>This public preview searches a sample of <b id="n-sample"></b> tenders.
+      The full index runs on the S1D Labs server.</p>
     <p class="live"><span class="pulse" aria-hidden="true"></span><span id="sync">Reading the index</span></p>
   </div>
   <aside class="register" aria-labelledby="reg-title">
@@ -150,8 +152,10 @@ document.documentElement.dataset.theme = localStorage.getItem("op-theme") || (ma
   </a>
   <p>OpenProcure is a project of S1D Labs. Data: public records of central and state e-procurement portals and GeM, collected by the S1D Labs scrape pool.
     Check each tender on its portal before you act on it. Design after <a href="https://labs.s1d.me/the-eci-project">The ECI Project</a>.</p>
+  <nav class="designs" aria-label="Designs">Designs <a data-design href="./" aria-current="page">A</a> <a data-design href="b/">B</a> <a data-design href="c/">C</a></nav>
   <p class="credit">made by <a href="https://github.com/insightLegion">trideep</a></p>
 </footer>
+<script src="core.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
