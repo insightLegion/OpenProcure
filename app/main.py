@@ -53,7 +53,7 @@ def like(s: str) -> str:
 
 
 def where_clause(q, source, state, category, status, min_value, max_value, published_from, published_to, winner, org,
-                 since):
+                 since, sort="newest"):
     w, p = [], []
     if q:
         if TENDER_ID.fullmatch(q.strip()):
@@ -66,7 +66,7 @@ def where_clause(q, source, state, category, status, min_value, max_value, publi
         w.append("source IN (SELECT source FROM op.sources WHERE state = ANY(%s))"); p.append(state)
     if category:
         w.append("category = ANY(%s)"); p.append(category)
-    if status == "open":
+    if status == "open" or sort == "closing":   # "closing soonest" means open tenders; past deadlines are not news
         w.append("closing >= now()")
     elif status == "closed":
         w.append("closing < now() AND winner IS NULL AND award_value IS NULL AND stage IS DISTINCT FROM 'Cancelled'")
@@ -114,7 +114,7 @@ def search(response: Response,
            page: int = Query(1, ge=1, le=200), size: int = Query(25, ge=1, le=100),
            format: Literal["json", "atom"] = "json", request: Request = None):
     where, params = where_clause(q, source, state, category, status, min_value, max_value, published_from,
-                                 published_to, winner, org, since)
+                                 published_to, winner, org, since, sort)
     order = sql.SQL(ORDER[sort])
     with ws.connection() as c:
         rows = c.execute(sql.SQL("SELECT {} FROM op.tenders WHERE {} ORDER BY {} LIMIT %s OFFSET %s").format(

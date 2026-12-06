@@ -217,15 +217,20 @@ def log(ws, source, mode, rows, t0):
     print(f"{source} {mode}: {rows} rows changed in {secs} s", flush=True)
 
 
-def refresh_sources(ws):
-    ws.execute("""
-      INSERT INTO op.sources (source, label, state, tenders, open_now, latest, synced_at)
-      SELECT s.source, s.label, s.state, count(t.*), count(*) FILTER (WHERE t.closing >= now()), max(t.published), now()
-      FROM unnest(%s::text[], %s::text[], %s::text[]) s(source, label, state)
-      LEFT JOIN op.tenders t ON t.source = s.source GROUP BY 1, 2, 3
-      ON CONFLICT (source) DO UPDATE SET label = EXCLUDED.label, state = EXCLUDED.state, tenders = EXCLUDED.tenders,
-        open_now = EXCLUDED.open_now, latest = EXCLUDED.latest, synced_at = EXCLUDED.synced_at""",
-               [list(x) for x in zip(*[(k, *v) for k, v in {**PORTALS, **STATE_PORTALS}.items()])])
+def refresh_sources(ws, full):
+    """Portal list for the UI. full: count every row (a read of the whole table: once a day). Otherwise only
+    open_now (from the closing index) and synced_at."""
+    if full:
+        ws.execute("""
+          INSERT INTO op.sources (source, label, state, tenders, latest)
+          SELECT s.source, s.label, s.state, count(t.*), max(t.published)
+          FROM unnest(%s::text[], %s::text[], %s::text[]) s(source, label, state)
+          LEFT JOIN op.tenders t ON t.source = s.source GROUP BY 1, 2, 3
+          ON CONFLICT (source) DO UPDATE SET label = EXCLUDED.label, state = EXCLUDED.state,
+            tenders = EXCLUDED.tenders, latest = EXCLUDED.latest""",
+                   [list(x) for x in zip(*[(k, *v) for k, v in {**PORTALS, **STATE_PORTALS}.items()])])
+    ws.execute("""UPDATE op.sources s SET synced_at = now(),
+                    open_now = (SELECT count(*) FROM op.tenders t WHERE t.closing >= now() AND t.source = s.source)""")
 
 
 def prepare(ws, with_indexes):
@@ -252,16 +257,17 @@ def main():
                 sync_state(hub, ws)
             prepare(ws, with_indexes=True)
             ws.execute("ANALYZE op.tenders")
-            refresh_sources(ws)
+            refresh_sources(ws, full=True)
             return
         prepare(ws, with_indexes=True)
         state_day = None
         while True:
             incremental(hub, ws)
-            if state_day != time.strftime("%F"):     # state portals have no scraped_at: whole table, once a day
+            daily = state_day != time.strftime("%F")
+            if daily:                                 # state portals have no scraped_at: whole table, once a day
                 sync_state(hub, ws)
                 state_day = time.strftime("%F")
-            refresh_sources(ws)
+            refresh_sources(ws, full=daily)
             if not a.loop:
                 return
             time.sleep(a.loop)
