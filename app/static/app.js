@@ -8,8 +8,9 @@ let meta = null, lastOpener = null;
 // ₹ in Indian units: 4,20,00,000 -> "₹4.2 crore"
 function rupees(n) {
   if (n == null) return "";
-  if (n >= 1e7) return `₹${+(n / 1e7).toFixed(2)} crore`;
-  if (n >= 1e5) return `₹${+(n / 1e5).toFixed(2)} lakh`;
+  const two = (x) => x.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  if (n >= 1e7) return `₹${two(n / 1e7)} crore`;
+  if (n >= 1e5) return `₹${two(n / 1e5)} lakh`;
   return "₹" + Number(n).toLocaleString("en-IN");
 }
 const fmtDate = (s, time) => s ? new Date(s).toLocaleString("en-IN", time
