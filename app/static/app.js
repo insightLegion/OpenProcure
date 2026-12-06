@@ -76,6 +76,8 @@ async function run() {
   if (s.state) { const [kind, v] = s.state.split(":"); p.append(kind, v); }
   if (s.min_lakh) p.set("min_value", Math.round(s.min_lakh * 1e5));
   if (s.max_lakh) p.set("max_value", Math.round(s.max_lakh * 1e5));
+  const fp = new URLSearchParams(p); fp.delete("page"); fp.set("sort", "updated"); fp.set("size", "50"); fp.set("format", "atom");
+  $("#feed").href = `/api/search?${fp}`;
   $("#count").textContent = "Searching";
   $("#list").setAttribute("aria-busy", "true");
   let data;
@@ -92,6 +94,7 @@ async function run() {
   $("#count").textContent = `${n} ${data.total === 1 ? "tender" : "tenders"}`;
   $("#list").innerHTML = data.rows.length ? data.rows.map(row).join("")
     : `<li class="empty">No tenders match. Remove a filter or use fewer words.</li>`;
+  if (data.total === 1 && data.rows[0].tender_id === s.q.trim()) openDetail(data.rows[0].source, data.rows[0].tender_id);
   const page = data.page, last = Math.ceil(data.total / data.size);
   $("#prev").disabled = page <= 1;
   $("#next").disabled = page >= Math.min(last, 200);

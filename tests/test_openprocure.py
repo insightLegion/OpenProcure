@@ -75,3 +75,11 @@ def test_api_is_read_only():
     ws.open()
     with ws.connection() as c, pytest.raises(psycopg.errors.ReadOnlySqlTransaction):
         c.execute("DELETE FROM op.sync_log WHERE false")
+
+
+def test_atom_feed(client):
+    r = client.get("/api/search", params={"q": "road", "sort": "updated", "size": 3, "format": "atom"})
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/atom+xml")
+    import xml.etree.ElementTree as ET
+    feed = ET.fromstring(r.text)
+    assert len(feed.findall("{http://www.w3.org/2005/Atom}entry")) == 3
