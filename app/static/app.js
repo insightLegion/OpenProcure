@@ -164,7 +164,7 @@ async function openDetail(src, id) {
     <h2 id="d-title">${esc(t.title || "Untitled tender")}</h2>
     <dl class="facts">${facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
     ${bids}
-    ${t.url ? `<a class="source-link" href="${esc(t.url)}" target="_blank" rel="noopener">Open on the portal</a>
+    ${/^https?:\/\//.test(t.url || "") ? `<a class="source-link" href="${esc(t.url)}" target="_blank" rel="noopener">Open on the portal</a>
       <p class="note">Portal links can expire. If it does not open, search the tender ID on ${esc(new URL(t.url).host)}.</p>` : ""}
     <p class="note">Last read from the portal ${esc(fmtDate(t.scraped_at, true))}.</p>`;
 }
