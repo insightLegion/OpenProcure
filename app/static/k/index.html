@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenProcure stages: tenders from open to award</title>
+<meta name="description" content="Government tenders of India on one board: open, closing this week, closed, awarded and cancelled. A project of S1D Labs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="k.css">
+<link rel="icon" href="../brand/favicon-32.png" sizes="32x32">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <a href="https://labs.s1d.me" class="logo"><img src="../brand/wordmark-96.png" alt="s1d labs" height="22"></a>
+    <a href="./" class="name">OpenProcure</a>
+  </div>
+  <form id="search" class="find" role="search">
+    <label for="q" class="sr">Search tenders</label>
+    <span class="qw">
+      <svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input id="q" type="search" autocomplete="off" maxlength="200" placeholder="Work, buyer or tender ID">
+    </span>
+    <label for="state" class="sr">State</label>
+    <select id="state"><option value="">All states</option></select>
+    <button type="submit">Search</button>
+  </form>
+</header>
+
+<main>
+  <div class="intro">
+    <h1 id="title">Tenders by stage</h1>
+    <p class="scope" id="scope" aria-live="polite">All portals.</p>
+    <p class="fix" id="fix" hidden></p>
+  </div>
+  <div class="board" id="board" role="region" aria-label="Stages" tabindex="0"></div>
+  <p class="note" id="sample" hidden></p>
+</main>
+
+<dialog class="sheet" id="sheet" aria-labelledby="s-title">
+  <div class="sheet-in">
+    <button type="button" class="x" id="x" aria-label="Close">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <div id="s-body"></div>
+  </div>
+</dialog>
+
+<footer class="foot">
+  <p>Dates and values are as the portals publish them. An award value is the contract value on the portal, not money spent.</p>
+  <nav class="designs" aria-label="Designs"></nav>
+  <p class="credit">made by <a href="https://github.com/insightLegion">trideep</a></p>
+</footer>
+<script src="../core.js"></script>
+<script src="k.js"></script>
+</body>
+</html>

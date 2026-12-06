@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>OpenProcure: tenders on your phone</title>
+<meta name="description" content="Find open government tenders and their closing dates. A project of S1D Labs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="j.css">
+<link rel="icon" href="../brand/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="../brand/apple-touch-icon.png">
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <div class="row">
+      <a href="https://labs.s1d.me" class="logo"><img src="../brand/wordmark-96.png" alt="s1d labs" height="20"></a>
+      <button type="button" class="icon" id="share-search" aria-label="Share this search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+      </button>
+    </div>
+    <h1 id="title">Open tenders</h1>
+    <p class="count" id="count" aria-live="polite">&nbsp;</p>
+    <p class="fix" id="fix" hidden></p>
+    <ul class="active" id="active" aria-label="Filters in use"></ul>
+  </header>
+
+  <main>
+    <ol class="cards" id="cards"></ol>
+    <button type="button" class="more" id="more" hidden>Show more tenders</button>
+    <footer class="foot">
+      <p class="note" id="sample" hidden></p>
+      <p>OpenProcure by S1D Labs. Dates and values are as the portals publish them. Check each tender on its portal before you act.</p>
+      <nav class="designs" aria-label="Designs"></nav>
+      <p class="credit">made by <a href="https://github.com/insightLegion">trideep</a></p>
+    </footer>
+  </main>
+
+  <form class="dock" id="dock" role="search">
+    <label class="field">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <span class="sr">Search tenders</span>
+      <input id="q" type="search" enterkeyhint="search" autocomplete="off" maxlength="200" placeholder="Search work, buyer or tender ID">
+    </label>
+    <button type="button" class="filters" id="open-sheet" aria-haspopup="dialog" aria-controls="sheet">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+      <span class="sr">Filters</span><span class="badge" id="badge" hidden></span>
+    </button>
+  </form>
+  <p class="toast" id="toast" role="status"></p>
+</div>
+
+<dialog class="sheet" id="sheet" aria-labelledby="sheet-title">
+  <div class="sheet-in">
+    <div class="sheet-head">
+      <h2 id="sheet-title">Filters</h2>
+      <button type="button" class="text" id="clear">Clear all</button>
+      <button type="button" class="icon" id="close-sheet" aria-label="Close filters">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body" id="sheet-body"></div>
+    <div class="sheet-foot"><button type="button" class="primary" id="apply">Show tenders</button></div>
+  </div>
+</dialog>
+
+<dialog class="detail" id="detail" aria-labelledby="d-title">
+  <div class="detail-in">
+    <div class="detail-head">
+      <button type="button" class="icon" id="close-detail" aria-label="Back to the list">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <button type="button" class="icon" id="share-tender" aria-label="Share this tender">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+      </button>
+    </div>
+    <div class="detail-body" id="detail-body"></div>
+    <div class="detail-foot" id="detail-foot"></div>
+  </div>
+</dialog>
+<script src="../core.js"></script>
+<script src="j.js"></script>
+</body>
+</html>

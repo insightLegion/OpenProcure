@@ -1,0 +1,103 @@
+/* Design M: large print. Accessibility first: 21px text, AAA contrast (7:1) in day and night, one column,
+   48px targets, no motion. Atkinson Hyperlegible was drawn for readers with low vision. */
+:root {
+  --bg: #ffffff; --text: #070707; --text-2: #2a2d3a; --head: #121641; --link: #121641;
+  --line: #070707; --soft: #f1f2f6; --open: #1f4524; --focus: #121641; --focus-2: #FB8849;
+  --saffron: #FB8849; --on-saffron: #070707; --green: #437248;
+  --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='12'%3E%3Cpath d='M2 2l7 7 7-7' fill='none' stroke='%23070707' stroke-width='2.5'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0B0E15; --text: #f5f5f2; --text-2: #d3d5dd; --head: #ffffff; --link: #ffd2b5;
+    --line: #d3d5dd; --soft: #171b26; --open: #9fdcaa; --focus: #FB8849; --focus-2: #0B0E15;
+    --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='12'%3E%3Cpath d='M2 2l7 7 7-7' fill='none' stroke='%23f5f5f2' stroke-width='2.5'/%3E%3C/svg%3E");
+  }
+}
+/* No motion at all, whatever the system setting says. */
+*, *::before, *::after { box-sizing: border-box; animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 1.3125rem/1.6 "Atkinson Hyperlegible", Verdana, sans-serif; }
+h1, h2, h3 { color: var(--head); line-height: 1.25; margin: 0; text-wrap: balance; }
+a { color: var(--link); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+a:hover { text-decoration-thickness: 4px; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 4px solid var(--focus); outline-offset: 3px; box-shadow: 0 0 0 10px var(--focus-2); }
+::selection { background: var(--saffron); color: var(--on-saffron); }
+[hidden] { display: none !important; }
+
+.skip { position: absolute; left: 16px; top: -200px; padding: 12px 20px; background: var(--saffron); color: var(--on-saffron); font-weight: 700; z-index: 2; }
+.skip:focus { top: 16px; }
+
+.top, main, .foot { max-width: 48rem; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
+.top { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; padding-top: 20px; padding-bottom: 20px; border-bottom: 2px solid var(--line); }
+.logo { display: inline-flex; align-items: center; min-height: 48px; }
+.logo img { height: 28px; width: auto; display: block; }
+.app { display: inline-flex; align-items: center; min-height: 48px; font-weight: 700; font-size: 1.5rem; color: var(--head); text-decoration: none; }
+.app:hover { text-decoration: underline; }
+
+h1 { font-size: 2.5rem; margin-top: 40px; }
+h2 { font-size: 1.875rem; margin: 48px 0 16px; }
+.intro { margin: 16px 0 0; max-width: 40em; }
+.note { margin: 16px 0 0; padding: 16px 20px; background: var(--soft); border: 2px solid var(--line); }
+
+/* ---- form ---- */
+.field, fieldset { margin: 0 0 32px; }
+label[for], legend { display: block; font-weight: 700; font-size: 1.5rem; color: var(--head); margin-bottom: 8px; }
+.hint { margin: 0 0 12px; color: var(--text-2); }
+input[type="search"], select { display: block; width: 100%; min-height: 60px; padding: 8px 16px; background: var(--bg); color: var(--text);
+  border: 3px solid var(--line); border-radius: 6px; }
+select { appearance: none; padding-right: 56px; background: var(--bg) var(--chev) no-repeat right 18px center; cursor: pointer; }
+fieldset { border: 0; padding: 0; min-width: 0; }
+legend { padding: 0; }
+.choice { display: flex; align-items: center; gap: 16px; min-height: 56px; padding: 4px 16px; margin-bottom: 8px; border: 2px solid var(--text-2);
+  border-radius: 6px; cursor: pointer; }
+.choice:hover { background: var(--soft); }
+.choice:has(input:checked) { border: 4px solid var(--line); padding: 2px 14px; font-weight: 700; background: var(--soft); }
+.choice input { appearance: none; width: 30px; height: 30px; margin: 0; flex: none; border: 3px solid var(--line); border-radius: 50%; background: var(--bg); }
+.choice input:checked { background: radial-gradient(circle, var(--head) 0 7px, var(--bg) 8px); }
+.go, .more { display: block; width: 100%; min-height: 64px; padding: 12px 24px; font-weight: 700; font-size: 1.5rem; cursor: pointer;
+  background: var(--saffron); color: var(--on-saffron); border: 3px solid var(--on-saffron); border-radius: 6px; }
+.go:hover, .more:hover { text-decoration: underline; text-underline-offset: 4px; }
+.more { background: var(--bg); color: var(--text); border-color: var(--line); margin-top: 24px; }
+
+/* ---- results ---- */
+.results { border-top: 2px solid var(--line); margin-top: 48px; }
+#results-heading:focus { outline-offset: 6px; }
+.count { font-weight: 700; font-size: 1.5rem; margin: 0 0 8px; }
+.fix { margin: 0 0 8px; }
+.fix:empty { display: none; }
+.list { list-style: none; margin: 24px 0 0; padding: 0; }
+.list:empty { min-height: 70vh; }
+.list > li { padding: 28px 0 32px; border-top: 2px solid var(--line); }
+.list > li:last-child { border-bottom: 2px solid var(--line); }
+.list h3 { font-size: 1.625rem; overflow-wrap: anywhere; text-wrap: pretty; }
+.list p { margin: 12px 0 0; overflow-wrap: anywhere; }
+.when { font-weight: 700; font-size: 1.5rem; }
+.when.open { color: var(--open); text-decoration: underline 4px var(--green); text-underline-offset: 8px; }
+.when.shut { color: var(--text-2); }
+.k { font-weight: 700; }
+details { margin-top: 16px; }
+summary { display: flex; align-items: center; min-height: 48px; font-weight: 700; color: var(--link); cursor: pointer; text-decoration: underline 2px; text-underline-offset: 4px; }
+summary:hover { text-decoration-thickness: 4px; }
+details dl { margin: 8px 0 0; padding: 16px 20px; background: var(--soft); border: 2px solid var(--text-2); border-radius: 6px; }
+details dl div + div { margin-top: 12px; }
+dt { font-weight: 700; }
+dd { margin: 0; overflow-wrap: anywhere; }
+.none p { margin: 0; }
+
+/* ---- footer: small next to the page, still large and clear ---- */
+.foot { margin-top: 64px; padding-top: 24px; padding-bottom: 40px; border-top: 2px solid var(--line); font-size: 1.125rem; color: var(--text-2); }
+.foot p { margin: 0 0 16px; }
+.designs a { display: inline-flex; justify-content: center; align-items: center; min-width: 48px; min-height: 48px; }
+.designs a[aria-current] { font-weight: 700; color: var(--text); }
+.credit { font-size: 1rem; }
+
+@media (max-width: 480px) {
+  .top, main, .foot { padding-left: 16px; padding-right: 16px; }
+  h1 { font-size: 2.125rem; margin-top: 32px; }
+}
+@media (forced-colors: active) {
+  .choice:has(input:checked) { outline: 2px solid CanvasText; }
+  .choice input { appearance: auto; }
+}
+.credit a { display: inline-block; padding: 12px 0; }

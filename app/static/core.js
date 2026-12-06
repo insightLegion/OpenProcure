@@ -11,14 +11,16 @@ function rupees(n) {
   if (n >= 1e5) return `₹${two(n / 1e5)} lakh`;
   return "₹" + Number(n).toLocaleString("en-IN");
 }
-const fmtDate = (s, time) => s ? new Date(s).toLocaleString("en-IN", time
-  ? { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }
-  : { day: "numeric", month: "short", year: "numeric" }) : "";
+// Portal times are Indian time without a zone ("2026-12-21T15:00:00"); read and show them as Indian time in every browser.
+const ist = (s) => new Date(/Z|[+-]\d\d:\d\d$/.test(s) ? s : s.length === 10 ? s + "T00:00:00+05:30" : s + "+05:30");
+const fmtDate = (s, time) => s ? ist(s).toLocaleString("en-IN", time
+  ? { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }
+  : { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }) : "";
 function ago(s) {
-  const m = Math.round((Date.now() - new Date(s)) / 60000);
+  const m = Math.round((Date.now() - ist(s)) / 60000);
   return m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
 }
-const daysLeft = (t) => t.closing && new Date(t.closing) > Date.now() ? Math.floor((new Date(t.closing) - Date.now()) / 864e5) : null;
+const daysLeft = (t) => t.closing && ist(t.closing) > Date.now() ? Math.floor((ist(t.closing) - Date.now()) / 864e5) : null;
 
 const OP = (() => {
   const root = new URL(".", document.currentScript.src);   // the site root, also under github.io/<repo>/
@@ -52,7 +54,7 @@ const OP = (() => {
   };
   // The same filters as app/main.py where_clause, over the sample in memory.
   function search(p) {
-    const q = (p.get("q") || "").trim(), now = new Date().toISOString();
+    const q = (p.get("q") || "").trim(), now = Date.now(), open = (t) => t.closing && ist(t.closing) >= now;
     const words = q.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
     const states = p.getAll("state"), sources = p.getAll("source"), cats = p.getAll("category");
     const inState = new Set(snap.meta.sources.filter((s) => states.includes(s.state)).map((s) => s.source));
@@ -64,8 +66,8 @@ const OP = (() => {
       (!q || (ID.test(q) ? t.tender_id === q : words.every((w) => t._hay.includes(" " + w)))) &&
       (!sources.length || sources.includes(t.source)) && (!states.length || inState.has(t.source)) &&
       (!cats.length || cats.includes(t.category)) &&
-      (status === "open" || sort === "closing" ? t.closing >= now
-        : status === "closed" ? t.closing < now && !t.winner && t.award_value == null && t.stage !== "Cancelled"
+      (status === "open" || sort === "closing" ? open(t)
+        : status === "closed" ? t.closing && !open(t) && !t.winner && t.award_value == null && t.stage !== "Cancelled"
         : status === "awarded" ? t.winner || t.award_value != null
         : status === "cancelled" ? t.stage === "Cancelled" : true) &&
       (min == null || t.estimate >= min) && (max == null || (t.estimate != null && t.estimate <= max)) &&
