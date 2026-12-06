@@ -44,6 +44,7 @@ const OP = (() => {
     snap = { meta: s.meta, rows, vocab };
   }
 
+  const STOP = new Set(["a", "an", "and", "at", "by", "for", "from", "in", "of", "on", "or", "the", "to", "with"]);   // as app/main.py
   const ID = /^\d{4}_[A-Za-z0-9]+_\d+_\d+$/;   // a tender ID: exact match, never spelling-fixed
   const ORDER = {
     newest: (a, b) => (b.published || "").localeCompare(a.published || ""),
@@ -55,7 +56,8 @@ const OP = (() => {
   // The same filters as app/main.py where_clause, over the sample in memory.
   function search(p) {
     const q = (p.get("q") || "").trim(), now = Date.now(), open = (t) => t.closing && ist(t.closing) >= now;
-    const words = q.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+    const all = q.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [], some = all.filter((w) => !STOP.has(w));
+    const words = some.length ? some : all;
     const states = p.getAll("state"), sources = p.getAll("source"), cats = p.getAll("category");
     const inState = new Set(snap.meta.sources.filter((s) => states.includes(s.state)).map((s) => s.source));
     const status = p.get("status") || "all", sort = p.get("sort") || "newest";

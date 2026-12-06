@@ -18,7 +18,7 @@ from psycopg_pool import ConnectionPool
 
 # Read-only sessions with a time limit: the API can never write, and one slow query cannot hold a connection.
 OPTS = "-c default_transaction_read_only=on -c statement_timeout=15000"
-ws = ConnectionPool(os.environ.get("DATABASE_URL", "host=127.0.0.1 dbname=ws_trideep"), min_size=1, max_size=4,   # the role may hold 10 connections in all: leave room for the ETL
+ws = ConnectionPool(os.environ.get("DATABASE_URL", "host=127.0.0.1 dbname=ws_trideep"), min_size=1, max_size=3,   # the role may hold 10 connections in all: 3+2+2 here, 2 for the sync, 1 spare
                     kwargs={"options": OPTS, "row_factory": dict_row, "autocommit": True}, open=False)
 hub = ConnectionPool(os.environ.get("HUB_DSN", "host=127.0.0.1 dbname=scrape_hub"), min_size=0, max_size=2,
                      kwargs={"options": OPTS, "row_factory": dict_row, "autocommit": True}, open=False)
@@ -45,9 +45,15 @@ TENDER_ID = re.compile(r"\d{4}_[A-Za-z0-9]+_\d+_\d+")
 GEM_BID = re.compile(r"GEM/\d{4}/[A-Z]/\d+", re.I)
 
 
+# Words in nearly every title: as prefixes ("of:*") they make a search slow and narrow nothing. core.js has the same list.
+STOP = {"a", "an", "and", "at", "by", "for", "from", "in", "of", "on", "or", "the", "to", "with"}
+
+
 def tsquery(q: str) -> str | None:
-    """'Road  construction!' -> 'road:* & construction:*' (every word, as a prefix). None when no word is left."""
+    """'Road  construction!' -> 'road:* & construction:*' (every word, as a prefix; small common words left out
+    unless nothing else is left). None when no word is left."""
     words = re.findall(r"\w+", q.lower())
+    words = [w for w in words if w not in STOP] or words
     return " & ".join(f"{w}:*" for w in words[:12]) or None
 
 
@@ -162,11 +168,17 @@ def search(response: Response,
     def run(c, q):
         where, params = where_clause(q, source, state, category, status, min_value, max_value, published_from,
                                      published_to, winner, org, since, sort)
-        rows = c.execute(sql.SQL("SELECT {} FROM op.tenders WHERE {} ORDER BY {} LIMIT %s OFFSET %s").format(
-            COLS, where, sql.SQL(ORDER[sort])), params + [size, (page - 1) * size]).fetchall()
         # Exact counts of millions of rows are slow; the count stops at COUNT_CAP and the UI shows "10,000+".
         total = c.execute(sql.SQL("SELECT count(*) AS n FROM (SELECT 1 FROM op.tenders WHERE {} LIMIT %s) x").format(
             where), params + [COUNT_CAP + 1]).fetchone()["n"]
+        if not total:
+            return [], 0
+        # Few matches: take them all, then sort. Without MATERIALIZED the planner may walk the sort index through
+        # all 24 M rows looking for them (a rare word took 15 s). Many matches: the sort index finds a page fast.
+        query = ("WITH m AS MATERIALIZED (SELECT {} FROM op.tenders WHERE {}) SELECT * FROM m ORDER BY {} LIMIT %s OFFSET %s"
+                 if total <= COUNT_CAP else "SELECT {} FROM op.tenders WHERE {} ORDER BY {} LIMIT %s OFFSET %s")
+        rows = c.execute(sql.SQL(query).format(COLS, where, sql.SQL(ORDER[sort])),
+                         params + [size, (page - 1) * size]).fetchall()
         return rows, total
 
     fixed = None

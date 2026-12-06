@@ -25,6 +25,8 @@ def test_tsquery():
     assert tsquery("Road  construction!") == "road:* & construction:*"
     assert tsquery("'; drop table --") == "drop:* & table:*"
     assert tsquery("!!!") is None
+    assert tsquery("repair of the road") == "repair:* & road:*"   # small common words left out
+    assert tsquery("of the") == "of:* & the:*"                     # unless nothing else is left
 
 
 def test_osa_counts_a_swap_as_one_edit():
