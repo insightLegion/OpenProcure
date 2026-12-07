@@ -162,14 +162,27 @@ const DESIGNS = [["", "A", "Index"], ["b/", "B", "Calm"], ["c/", "C", "Table"], 
   ["f/", "F", "Deadlines"], ["g/", "G", "Guided"], ["h/", "H", "Reader"], ["i/", "I", "Report"], ["j/", "J", "Phone"],
   ["k/", "K", "Stages"], ["l/", "L", "Value bands"], ["m/", "M", "Large print"], ["n/", "N", "Buyers"],
   ["o/", "O", "Watchlist"], ["p/", "P", "Ask"], ["q/", "Q", "Hindi"]];
+// The switcher: Prev, a strip of letters that slides sideways on a phone, Next. Each design styles the links.
 {
   const root = new URL(".", document.currentScript.src);
+  const css = document.createElement("style");
+  css.textContent = `nav.designs{min-width:0;max-width:100%}
+.ds-row{display:flex;align-items:center;gap:.5em;min-width:0;max-width:100%;flex:1 1 auto}
+.ds-strip{display:flex;gap:.3em;overflow-x:auto;min-width:0;scroll-snap-type:x proximity;scrollbar-width:thin;padding:.2em .1em;overscroll-behavior-x:contain}
+.ds-strip a,.ds-row>a,.ds-row>span[aria-disabled]{flex:none;scroll-snap-align:center;white-space:nowrap}
+.ds-row>span[aria-disabled]{opacity:.45}`;
+  document.head.prepend(css);   // first, so a design's own CSS wins where both set the same thing
   const fill = () => document.querySelectorAll("nav.designs").forEach((nav) => {
-    nav.innerHTML = "Designs " + DESIGNS.map(([path, k, name]) => {
-      const href = new URL(path, root);
-      const here = href.pathname === location.pathname ? ' aria-current="page"' : "";
-      return `<a data-design href="${href.pathname}" title="${name}"${here}>${k}</a>`;
-    }).join(" ");
+    const paths = DESIGNS.map(([path]) => new URL(path, root).pathname);
+    const at = paths.indexOf(location.pathname);
+    const step = (i, text, rel) => i >= 0 && i < DESIGNS.length && at >= 0
+      ? `<a data-design rel="${rel}" href="${paths[i]}" title="${DESIGNS[i][1]} ${DESIGNS[i][2]}">${text}</a>`
+      : `<span aria-disabled="true">${text}</span>`;
+    nav.innerHTML = `<span class="ds-row">${step(at - 1, "‹ Prev", "prev")}<span class="ds-strip">` + DESIGNS.map(([, k, name], i) =>
+      `<a data-design href="${paths[i]}" title="${k} ${name}"${i === at ? ' aria-current="page"' : ""}>${k}</a>`).join("") +
+      `</span>${step(at + 1, "Next ›", "next")}</span>`;
+    const strip = nav.querySelector(".ds-strip"), cur = strip.querySelector("[aria-current]");
+    if (cur) strip.scrollLeft = cur.offsetLeft - strip.offsetLeft - (strip.clientWidth - cur.offsetWidth) / 2;
   });
   document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", fill) : fill();
 }

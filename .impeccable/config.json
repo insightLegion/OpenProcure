@@ -59,6 +59,15 @@
         ],
         "createdAt": "2026-12-06T21:05:34.709Z",
         "reason": "trideep asked to copy The ECI Project's animations in design A (live pulse, marching loader, stamp bounce)"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "app/static/q/index.html"
+        ],
+        "createdAt": "2026-12-07T01:42:44.700Z",
+        "reason": "Ledger double rule touches the column-head row on purpose; the head text has its own padding"
       }
     ]
   }

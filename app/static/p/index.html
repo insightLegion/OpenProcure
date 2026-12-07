@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask about tenders: OpenProcure</title>
+<meta name="description" content="Ask a question about Indian government tenders in your own words. A project of S1D Labs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="p.css">
+<link rel="icon" href="../brand/favicon-32.png" sizes="32x32">
+</head>
+<body class="start">
+<a class="skip" href="#results">Skip to the results</a>
+<header class="top">
+  <a href="https://labs.s1d.me" class="logo"><img src="../brand/wordmark-96.png" alt="s1d labs" height="22"></a>
+  <a href="./" class="name">OpenProcure</a>
+</header>
+
+<main class="wrap">
+  <section class="ask" aria-labelledby="ask-h">
+    <h1 id="ask-h"><label for="q">Ask about tenders</label></h1>
+    <form id="form" class="box" role="search">
+      <input id="q" type="search" autocomplete="off" maxlength="300" enterkeyhint="search"
+        placeholder="Bridges in Bihar over ₹2 crore">
+      <button type="submit" id="go">Ask</button>
+    </form>
+    <div class="examples" id="examples">
+      <p id="try">Try a question</p>
+      <ul aria-labelledby="try">
+        <li><button type="button" data-ask>Road works in Assam over ₹1 crore</button></li>
+        <li><button type="button" data-ask>Hospital equipment tenders closing this week</button></li>
+        <li><button type="button" data-ask>Biggest awards in Kerala this year</button></li>
+        <li><button type="button" data-ask>Solar tenders open now</button></li>
+      </ul>
+    </div>
+  </section>
+  <div class="notes">
+    <p class="quiet" id="mode" hidden></p>
+    <p class="quiet" id="sample" hidden></p>
+  </div>
+
+  <section class="read" id="read" hidden aria-labelledby="read-h">
+    <h2 id="read-h" class="sr">What the search understood</h2>
+    <p class="echo" id="echo"></p>
+    <p class="explain" id="explain" aria-live="polite"></p>
+    <ul class="chips" id="chips" aria-label="Filters"></ul>
+    <form class="edit" id="edit" hidden>
+      <label for="edit-in" id="edit-l"></label>
+      <span id="edit-ctl"></span>
+      <button type="submit" class="btn">Apply</button>
+      <button type="button" class="btn plain" id="edit-x">Cancel</button>
+    </form>
+  </section>
+
+  <section class="results" id="results" hidden tabindex="-1" aria-labelledby="count">
+    <div class="rhead">
+      <h2 id="count" aria-live="polite">&nbsp;</h2>
+      <button type="button" class="btn ghost" id="sum-go" hidden>Summarise these results</button>
+    </div>
+    <p class="fix" id="fix" hidden></p>
+    <div class="summary" id="summary" hidden aria-live="polite"></div>
+    <ol class="list" id="list" aria-label="Tenders"></ol>
+    <button type="button" class="btn ghost more" id="more" hidden>Show more tenders</button>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Tenders as the portals publish them. Check each tender on its portal before you act.</p>
+  <nav class="designs" aria-label="Designs"></nav>
+  <p class="credit">made by <a href="https://github.com/insightLegion">trideep</a></p>
+</footer>
+<script src="../core.js"></script>
+<script src="p.js"></script>
+</body>
+</html>
