@@ -5,7 +5,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app, like, osa, spell, tsquery
+from app.main import TTL, app, ask_filters, like, osa, spell, tsquery
 
 WS = os.environ.get("DATABASE_URL", "host=127.0.0.1 dbname=ws_trideep")
 
@@ -126,3 +126,28 @@ def test_atom_feed(client):
     import xml.etree.ElementTree as ET
     feed = ET.fromstring(r.text)
     assert len(feed.findall("{http://www.w3.org/2005/Atom}entry")) == 3
+
+
+def test_ask_filters_keeps_only_valid_values():
+    raw = {"q": " road ", "status": "open", "sort": "drop table", "state": ["Assam", "Atlantis"], "category": "Works",
+           "min_value": 10000000, "max_value": True, "published_from": "2026-12-01", "published_to": "soon",
+           "explain": "x", "winner": "someone"}
+    assert ask_filters(raw, ["Assam", "Kerala"], ["Goods", "Services", "Works"]) == {
+        "q": "road", "status": "open", "state": ["Assam"], "category": ["Works"], "min_value": 10000000,
+        "published_from": "2026-12-01"}
+    assert ask_filters({}, ["Assam"], ["Works"]) == {}
+
+
+def test_ttl_cache():
+    c = TTL(60, 2)
+    c.put("a", 1); c.put("b", 2); c.get("a"); c.put("c", 3)   # "b" is the least recently used
+    assert (c.get("a"), c.get("b"), c.get("c")) == (1, None, 3)
+    assert TTL(-1, 5).put("x", 1) == 1 and TTL(-1, 5).get("x") is None
+
+
+def test_ai_routes_without_key(monkeypatch):
+    monkeypatch.setattr("app.ai.key", lambda: None)
+    with TestClient(app) as c:
+        assert c.post("/api/analyze", json={"query": "road", "rows": []}).status_code == 503
+        assert c.get("/api/ask", params={"text": "road works in Assam"}).status_code == 503
+        assert c.post("/api/analyze", json={"rows": [{}] * 101}).status_code == 422   # too many rows

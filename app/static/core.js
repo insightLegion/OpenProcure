@@ -27,10 +27,21 @@ const OP = (() => {
   const api = (path) => new URL("api/" + path, root).href;
   let snap = null, mode = null;
 
-  async function json(url) {
-    const r = await fetch(url);
+  async function json(url, init) {
+    const r = await fetch(url, init);
     if (!r.ok) throw Object.assign(new Error((await r.json().catch(() => ({}))).detail?.[0]?.msg || r.statusText), { status: r.status });
     return r.json();
+  }
+  // Live GETs are kept for a minute: Back, Forward and designs that ask for many counts do not wait twice.
+  const memo = new Map();
+  function cached(url) {
+    const hit = memo.get(url);
+    if (hit && hit.t > Date.now() - 60e3) return hit.p;
+    const p = json(url);
+    memo.set(url, { t: Date.now(), p });
+    p.catch(() => memo.delete(url));
+    if (memo.size > 300) memo.delete(memo.keys().next().value);
+    return p;
   }
   // The live API answers /api/meta; GitHub Pages does not, so the design falls back to data/sample.json.
   async function load() {
@@ -112,10 +123,10 @@ const OP = (() => {
   return {
     get static() { return mode === "static"; },
     api,
-    async meta() { await load(); return snap ? snap.meta : json(api("meta")); },
+    async meta() { await load(); return snap ? snap.meta : cached(api("meta")); },
     async search(p) {
       await load();
-      if (!snap) return json(api(`search?${p}`));
+      if (!snap) return cached(api(`search?${p}`));
       p = new URLSearchParams(p);
       const d = search(p), q = (p.get("q") || "").trim(), to = q && !p.get("exact") && !ID.test(q) && spell(q);
       if (to) { p.set("q", to); const d2 = search(p); if (d2.total) return { ...d2, fixed: { from: q, to } }; }
@@ -131,15 +142,26 @@ const OP = (() => {
     async tender(src, id) {
       await load();
       if (snap) { const t = snap.rows.find((r) => r.source === src && r.tender_id === id); return t && { ...t, bids_list: [], details: {} }; }
-      try { return await json(api(`tender/${encodeURIComponent(src)}/${encodeURIComponent(id)}`)); } catch (e) { if (e.status === 404) return null; throw e; }
+      try { return await cached(api(`tender/${encodeURIComponent(src)}/${encodeURIComponent(id)}`)); } catch (e) { if (e.status === 404) return null; throw e; }
     },
+    // AI, on the live API only (meta.ai is true when the server has a key). Static mode: null.
+    // analyze(words, data): a short analysis of the result `data` that the page shows -> { text, model }.
+    async analyze(query, d) {
+      await load();
+      if (snap) return null;
+      return json(api("analyze"), { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query, total: d.total, capped: d.capped, rows: d.rows.slice(0, 100) }) });
+    },
+    // ask("road works in Assam over 1 crore") -> { params: "q=road&state=Assam&min_value=10000000", explain }.
+    async ask(text) { await load(); return snap ? null : cached(api(`ask?text=${encodeURIComponent(text)}`)); },
   };
 })();
 
 // Every design, for the switcher that core.js puts into each <nav class="designs">.
 const DESIGNS = [["", "A", "Index"], ["b/", "B", "Calm"], ["c/", "C", "Table"], ["d/", "D", "Notice"], ["e/", "E", "Map"],
   ["f/", "F", "Deadlines"], ["g/", "G", "Guided"], ["h/", "H", "Reader"], ["i/", "I", "Report"], ["j/", "J", "Phone"],
-  ["k/", "K", "Stages"], ["l/", "L", "Value bands"], ["m/", "M", "Large print"]];
+  ["k/", "K", "Stages"], ["l/", "L", "Value bands"], ["m/", "M", "Large print"], ["n/", "N", "Buyers"],
+  ["o/", "O", "Watchlist"], ["p/", "P", "Ask"], ["q/", "Q", "Hindi"]];
 {
   const root = new URL(".", document.currentScript.src);
   const fill = () => document.querySelectorAll("nav.designs").forEach((nav) => {

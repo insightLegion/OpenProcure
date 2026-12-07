@@ -1,23 +1,32 @@
 """OpenProcure API: search tenders of every portal in op.tenders; detail with the bid list from scrape_hub.
 
 Run: uvicorn app.main:app --port 8000  (env DATABASE_URL, HUB_DSN; defaults: the box's local Postgres)"""
+import json
 import os
 import pathlib
 import re
+import threading
+import time
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timezone
 from typing import Literal
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from xml.sax.saxutils import escape
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 from psycopg import sql
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
+from app import ai
+
 # Read-only sessions with a time limit: the API can never write, and one slow query cannot hold a connection.
-OPTS = "-c default_transaction_read_only=on -c statement_timeout=15000"
+# work_mem: a search sorts up to 10,000 matches in memory (see search); the default 4 MB spills that to disk.
+OPTS = "-c default_transaction_read_only=on -c statement_timeout=15000 -c work_mem=32MB"
 ws = ConnectionPool(os.environ.get("DATABASE_URL", "host=127.0.0.1 dbname=ws_trideep"), min_size=1, max_size=3,   # the role may hold 10 connections in all: 3+2+2 here, 2 for the sync, 1 spare
                     kwargs={"options": OPTS, "row_factory": dict_row, "autocommit": True}, open=False)
 hub = ConnectionPool(os.environ.get("HUB_DSN", "host=127.0.0.1 dbname=scrape_hub"), min_size=0, max_size=2,
@@ -36,6 +45,35 @@ gem = ConnectionPool(os.environ.get("GEM_DSN", "host=127.0.0.1 dbname=gem"), min
                      kwargs={"options": OPTS, "row_factory": dict_row, "autocommit": True}, open=False)
 
 app = FastAPI(title="OpenProcure", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=1000)   # a page of 25 rows is ~20 KB of JSON, ~4 KB gzipped
+
+
+class TTL:
+    """In-memory cache: at most n answers, each kept for ttl seconds; the least recently used goes first.
+    shortcut: one cache per process, so it is per uvicorn worker; use a shared cache (Redis) when there are several."""
+    def __init__(self, ttl: float, n: int):
+        self.ttl, self.n, self.d, self.lock = ttl, n, OrderedDict(), threading.Lock()
+
+    def get(self, k):
+        with self.lock:
+            hit = self.d.get(k)
+            if hit and hit[0] > time.monotonic():
+                self.d.move_to_end(k)
+                return hit[1]
+            return None
+
+    def put(self, k, v):
+        with self.lock:
+            self.d[k] = (time.monotonic() + self.ttl, v)
+            self.d.move_to_end(k)
+            while len(self.d) > self.n:
+                self.d.popitem(last=False)
+        return v
+
+
+# The sync writes every 15 minutes, so a minute-old answer is still current. ~25 KB a search page: 1000 = ~25 MB.
+SEARCHES, TENDERS, META = TTL(60, 1000), TTL(300, 2000), TTL(30, 1)
+ANSWERS = TTL(3600, 500)   # AI answers: they cost money and take seconds
 
 
 COLS = sql.SQL("""source, tender_id, title, org, dept, ref_no, location, category, product, tender_type, stage,
@@ -165,6 +203,11 @@ def search(response: Response,
            page: int = Query(1, ge=1, le=200), size: int = Query(25, ge=1, le=100),
            exact: bool = Query(False, description="no spelling fix when nothing matches"),
            format: Literal["json", "atom"] = "json", request: Request = None):
+    ck = request.url.query if format == "json" else None
+    if ck is not None and (hit := SEARCHES.get(ck)) is not None:
+        response.headers["Cache-Control"] = "public, max-age=60"
+        return hit
+
     def run(c, q):
         where, params = where_clause(q, source, state, category, status, min_value, max_value, published_from,
                                      published_to, winner, org, since, sort)
@@ -192,8 +235,8 @@ def search(response: Response,
     if format == "atom":
         return atom(rows, str(request.url), str(request.base_url))
     response.headers["Cache-Control"] = "public, max-age=60"
-    return {"total": min(total, COUNT_CAP), "capped": total > COUNT_CAP, "page": page, "size": size, "rows": rows,
-            "fixed": fixed}
+    return SEARCHES.put(ck, {"total": min(total, COUNT_CAP), "capped": total > COUNT_CAP, "page": page, "size": size,
+                             "rows": rows, "fixed": fixed})
 
 
 def atom(rows, self_url, base):
@@ -221,6 +264,9 @@ DETAIL_FIELDS = ["tender_fee", "emd_fee_type", "period_of_work_days", "bid_valid
 
 @app.get("/api/tender/{source}/{tender_id}")
 def tender(response: Response, source: str, tender_id: str):
+    response.headers["Cache-Control"] = "public, max-age=300"
+    if (hit := TENDERS.get((source, tender_id))) is not None:
+        return hit
     with ws.connection() as c:
         row = c.execute(sql.SQL("SELECT {} FROM op.tenders WHERE source = %s AND tender_id = %s").format(COLS),
                         (source, tender_id)).fetchone()
@@ -252,18 +298,91 @@ def tender(response: Response, source: str, tender_id: str):
                    WHERE tender_id = %s AND eval_kind = 'financial'
                    ORDER BY nullif(regexp_replace(bid_rank, '\\D', '', 'g'), '')::int NULLS LAST, s_no""",
                 (int(tender_id),)).fetchall()]
-    response.headers["Cache-Control"] = "public, max-age=300"
-    return row
+    return TENDERS.put((source, tender_id), row)
 
 
 @app.get("/api/meta")
 def meta(response: Response):
+    response.headers["Cache-Control"] = "public, max-age=30"
+    if (hit := META.get("meta")) is not None:
+        return hit
     with ws.connection() as c:
         sources = c.execute("SELECT * FROM op.sources ORDER BY tenders DESC").fetchall()
         last = c.execute("SELECT max(at) AS at FROM op.sync_log").fetchone()["at"]
-    response.headers["Cache-Control"] = "public, max-age=30"
-    return {"sources": sources, "synced_at": last, "categories": ["Goods", "Services", "Works"],
-            "tenders": sum(s["tenders"] or 0 for s in sources), "open_now": sum(s["open_now"] or 0 for s in sources)}
+    return META.put("meta", {"sources": sources, "synced_at": last, "categories": ["Goods", "Services", "Works"],
+                             "tenders": sum(s["tenders"] or 0 for s in sources),
+                             "open_now": sum(s["open_now"] or 0 for s in sources), "ai": bool(ai.key())})
+
+
+# AI: the page sends what it shows; only these fields, trimmed, go to the model. Never the winner (a private person).
+AI_FIELDS = ("source", "title", "org", "location", "category", "stage", "published", "closing", "estimate",
+             "award_value", "bids")
+
+
+class AnalyzeBody(BaseModel):
+    query: str = Field("", max_length=300, description="the search in words, as the page shows it")
+    total: int = Field(0, ge=0)
+    capped: bool = False
+    rows: list[dict] = Field([], max_length=100)
+
+
+@app.post("/api/analyze")
+def analyze(body: AnalyzeBody):
+    """A short analysis of a search result by a language model (see app/ai.py)."""
+    if not ai.key():
+        raise HTTPException(503, "AI analysis is not set up on this server")
+    rows = [{k: (v[:200] if isinstance(v, str) else v) for k in AI_FIELDS
+             if isinstance(v := r.get(k), (str, int, float)) and v != ""} for r in body.rows]
+    ck = json.dumps(["analyze", body.query, body.total, body.capped, rows], sort_keys=True)
+    if (hit := ANSWERS.get(ck)) is None:
+        try:
+            hit = ANSWERS.put(ck, {"text": ai.analyze(body.query, body.total, body.capped, rows), "model": ai.MODEL})
+        except Exception as e:   # the model service: down, slow, out of free quota
+            raise HTTPException(502, f"the AI service did not answer ({type(e).__name__})")
+    return hit
+
+
+def ask_filters(raw: dict, states: list[str], categories: list[str]) -> dict:
+    """The model's JSON -> search params, keeping only known keys and valid values (the model can be wrong)."""
+    p = {}
+    if isinstance(raw.get("q"), str) and raw["q"].strip():
+        p["q"] = raw["q"].strip()[:200]
+    if raw.get("status") in ("open", "awarded", "closed", "cancelled"):
+        p["status"] = raw["status"]
+    if raw.get("sort") in ORDER:
+        p["sort"] = raw["sort"]
+    for k, allowed in (("state", states), ("category", categories)):
+        v = raw.get(k)
+        v = [v] if isinstance(v, str) else v if isinstance(v, list) else []
+        if picked := [x for x in v if x in allowed]:
+            p[k] = picked
+    for k in ("min_value", "max_value"):
+        if isinstance(raw.get(k), (int, float)) and not isinstance(raw[k], bool) and raw[k] >= 0:
+            p[k] = int(raw[k])
+    for k in ("published_from", "published_to"):
+        try:
+            p[k] = date.fromisoformat(str(raw[k])).isoformat()
+        except (KeyError, ValueError):
+            pass
+    return p
+
+
+@app.get("/api/ask")
+def ask(text: str = Query(..., min_length=3, max_length=300)):
+    """A question in words -> search params (a query string for /api/search) and one sentence that explains them."""
+    if not ai.key():
+        raise HTTPException(503, "AI search is not set up on this server")
+    if (hit := ANSWERS.get(("ask", text.strip().lower()))) is not None:
+        return hit
+    with ws.connection() as c:
+        states = [r["state"] for r in c.execute("SELECT DISTINCT state FROM op.sources WHERE state IS NOT NULL")]
+    try:
+        raw = ai.ask(text, states, ["Goods", "Services", "Works"], date.today().isoformat())
+    except Exception as e:
+        raise HTTPException(502, f"the AI service did not answer ({type(e).__name__})")
+    p = ask_filters(raw, states, ["Goods", "Services", "Works"])
+    return ANSWERS.put(("ask", text.strip().lower()),
+                       {"params": urlencode(p, doseq=True), "explain": str(raw.get("explain", ""))[:300]})
 
 
 @app.get("/api/health")
