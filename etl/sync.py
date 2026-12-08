@@ -135,9 +135,13 @@ SELECT stage.source, tender_id, nullif(btrim(title), ''),
 FROM stage,
 -- Portal dates with a wrong year are common ("published 11-Dec-2026" for a 2012 tender; a 2017 tender that "closes"
 -- 07-Dec-2026 with bids opened in 2017). NULL instead: they would top "newest" and fill "open now".
-LATERAL (SELECT op.ts(published) AS p0, op.ts(closing) AS c0, op.ts(opening) AS o0) d,
-LATERAL (SELECT CASE WHEN c0 > o0 + interval '1 day' OR c0 > p0 + interval '2 years' THEN NULL ELSE c0 END AS closing) c,
-LATERAL (SELECT CASE WHEN p0 > c.closing OR p0 > scraped_at::timestamptz THEN NULL ELSE p0 END AS published) p
+-- A GePNIC tender ID starts with the year it was made (2012_PWD_137_3): a date far from that year is wrong too.
+LATERAL (SELECT op.ts(published) AS p0, op.ts(closing) AS c0, op.ts(opening) AS o0,
+                CASE WHEN tender_id ~ '^20[0-9][0-9]_' THEN left(tender_id, 4)::int END AS y) d,
+LATERAL (SELECT CASE WHEN c0 > o0 + interval '1 day' OR c0 > p0 + interval '2 years'
+                       OR extract(year FROM c0) > y + 2 THEN NULL ELSE c0 END AS closing) c,
+LATERAL (SELECT CASE WHEN p0 > c.closing OR p0 > scraped_at::timestamptz
+                       OR extract(year FROM p0) NOT BETWEEN y - 1 AND y + 1 THEN NULL ELSE p0 END AS published) p
 ON CONFLICT (source, tender_id) DO UPDATE SET
   title = EXCLUDED.title, org = EXCLUDED.org, dept = EXCLUDED.dept, ref_no = EXCLUDED.ref_no,
   location = EXCLUDED.location, pincode = EXCLUDED.pincode, category = EXCLUDED.category, product = EXCLUDED.product,

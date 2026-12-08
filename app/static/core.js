@@ -157,8 +157,9 @@ const OP = (() => {
   };
 })();
 
-// Every design, for the switcher that core.js puts into each <nav class="designs">.
-const DESIGNS = [["", "A", "Index"], ["b/", "B", "Calm"], ["c/", "C", "Table"], ["d/", "D", "Notice"], ["e/", "E", "Map"],
+// Every design, for the switcher that core.js puts into each <nav class="designs">. A is the design in use (8 Dec 2026);
+// the others are archived: they still work, but get no new features. C was deleted.
+const DESIGNS = [["", "A", "Index"], ["b/", "B", "Calm"], ["d/", "D", "Notice"], ["e/", "E", "Map"],
   ["f/", "F", "Deadlines"], ["g/", "G", "Guided"], ["h/", "H", "Reader"], ["i/", "I", "Report"], ["j/", "J", "Phone"],
   ["k/", "K", "Stages"], ["l/", "L", "Value bands"], ["m/", "M", "Large print"], ["n/", "N", "Buyers"],
   ["o/", "O", "Watchlist"], ["p/", "P", "Ask"], ["q/", "Q", "Hindi"]];
@@ -184,7 +185,16 @@ const DESIGNS = [["", "A", "Index"], ["b/", "B", "Calm"], ["c/", "C", "Table"], 
     const strip = nav.querySelector(".ds-strip"), cur = strip.querySelector("[aria-current]");
     if (cur) strip.scrollLeft = cur.offsetLeft - strip.offsetLeft - (strip.clientWidth - cur.offsetWidth) / 2;
   });
-  document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", fill) : fill();
+  const archived = () => {
+    if (location.pathname === root.pathname || !DESIGNS.some(([p]) => p && new URL(p, root).pathname === location.pathname)) return;
+    const bar = document.createElement("p");
+    bar.setAttribute("role", "note");
+    bar.style.cssText = "margin:0;padding:8px 16px;background:#121641;color:#fff;font:14px/1.4 system-ui,sans-serif;text-align:center";
+    bar.innerHTML = `This test design is archived and gets no new features. <a href="${root.pathname}${location.search}" style="color:#FB8849">Open the current design</a>`;
+    document.body.prepend(bar);
+  };
+  const both = () => { fill(); archived(); };
+  document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", both) : both();
 }
 
 // Design switch links keep the current search.
