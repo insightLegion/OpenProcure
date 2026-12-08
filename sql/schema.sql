@@ -75,3 +75,8 @@ CREATE INDEX IF NOT EXISTS tenders_award ON op.tenders (award_value DESC NULLS L
 CREATE INDEX IF NOT EXISTS tenders_scraped ON op.tenders (scraped_at DESC);
 CREATE INDEX IF NOT EXISTS tenders_winner_trgm ON op.tenders USING gin (lower(winner) gin_trgm_ops) WHERE winner IS NOT NULL;
 CREATE INDEX IF NOT EXISTS tenders_gem_ref ON op.tenders (ref_no) WHERE source = 'gem';
+
+-- Text of stored tender documents, read once (app/documents.py). no_text: a scan or a broken PDF (no OCR).
+CREATE TABLE IF NOT EXISTS op.doc_reads (
+  sha256 text PRIMARY KEY, pages int, no_text boolean, text text, read_at timestamptz DEFAULT now()
+);

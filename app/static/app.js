@@ -158,10 +158,52 @@ async function openDetail(src, id) {
     <h2 id="d-title">${esc(t.title || "Untitled tender")}</h2>
     <dl class="facts">${facts.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
     ${bids}
+    ${/^(gepnic|eprocure)-/.test(t.source) && !OP.static ? `<section id="docs" data-src="${esc(t.source)}" data-id="${esc(t.tender_id)}"></section>` : ""}
     ${/^https?:\/\//.test(t.url || "") ? `<a class="source-link" href="${esc(t.url)}" target="_blank" rel="noopener">Open on the portal</a>
       <p class="note">Portal links can expire. If it does not open, search the tender ID on ${esc(new URL(t.url).host)}.</p>` : ""}
     <p class="note">Last read from the portal ${esc(fmtDate(t.scraped_at, true))}.</p>`;
+  loadDocs();
 }
+// ---- tender documents and "Read the documents" (AI); API in app/documents.py. Keep this block together. -----------
+const docsUrl = (box, path) => new URL(`api/tender/${encodeURIComponent(box.dataset.src)}/${encodeURIComponent(box.dataset.id)}/${path}`, location).href;
+const kb = (n) => (n == null ? "" : n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
+const label = (k) => String(k || "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()).replace(/\bboq\b/i, "BOQ");
+async function loadDocs() {
+  const box = $("#docs"); if (!box) return;
+  const r = await fetch(docsUrl(box, "documents")).catch(() => null);
+  const d = r?.ok ? await r.json() : null;
+  if (!box.isConnected) return;                       // another tender is open now
+  if (!d?.documents.length) { box.remove(); return; }
+  const canRead = d.store && d.ai && d.documents.some((x) => x.stored && x.type === "pdf");
+  box.innerHTML = `<h3>Documents (${d.documents.length})</h3>
+    <ul class="docs">${d.documents.map((x) => `<li>${d.store && x.stored
+      ? `<a href="${docsUrl(box, `documents/${x.n}`)}" target="_blank" rel="noopener">${esc(x.name)}</a>` : esc(x.name)}
+      <span class="note">${esc([label(x.kind), x.type?.toUpperCase(), kb(x.bytes), x.stored ? "" : "not stored"].filter(Boolean).join(" · "))}</span></li>`).join("")}</ul>
+    ${canRead ? `<button type="button" class="btn" id="read-docs">Read the documents</button>`
+      : `<p class="note">${d.store ? "AI reading is not set up on this server." : "This server cannot open the stored files yet. Open the documents on the portal."}</p>`}
+    <div id="doc-summary" aria-live="polite"></div>`;
+}
+async function readDocs(btn) {
+  const box = $("#docs"), out = $("#doc-summary");
+  btn.disabled = true; btn.textContent = "Reading the documents…";
+  out.innerHTML = `<p class="note">The AI reads up to four documents. This can take a minute.</p>`;
+  const r = await fetch(docsUrl(box, "read"), { method: "POST" }).catch(() => null);
+  const j = r ? await r.json().catch(() => ({})) : {};
+  if (!box.isConnected) return;
+  btn.disabled = false;
+  if (!r?.ok) { btn.textContent = "Try again"; out.innerHTML = `<p class="note">${esc(typeof j.detail === "string" ? j.detail : "The server did not answer.")}</p>`; return; }
+  btn.hidden = true;
+  const s = j.summary, list = (a) => (a.length ? `<ul>${a.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "");
+  const rows = [["Work and scope", esc(s.work_and_scope || "")],
+    ...Object.entries(s.eligibility).map(([k, v]) => [`Eligibility: ${label(k).toLowerCase()}`, esc(v || "")]),
+    ["EMD and fees", esc(s.emd_and_fees || "")], ["Key dates", list(s.key_dates)], ["Documents to submit", list(s.documents_to_submit)],
+    ["Special conditions", list(s.special_conditions)], ["Check these", list(s.check_these)]].filter(([, v]) => v);
+  out.innerHTML = `<p class="note"><b>AI summary (${esc(j.model)}). Check each fact against the documents.</b></p>
+    <dl class="facts">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>
+    <p class="note">Read from: ${esc(j.documents.join(", "))}.${j.no_text.length ? ` No text (scans): ${esc(j.no_text.join(", "))}.` : ""}${j.trimmed ? " Long documents were cut." : ""}</p>`;
+}
+$("#detail").addEventListener("click", (e) => { if (e.target.id === "read-docs") readDocs(e.target); });
+// ---- end of the documents block ----------------------------------------------------------------------------------
 function closeDetail() {
   $("#scrim").hidden = true; $("#drawer").hidden = true;
   lastOpener?.focus();

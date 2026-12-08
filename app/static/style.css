@@ -222,6 +222,10 @@ mark { color: inherit; background: linear-gradient(var(--hl-saff), var(--hl-saff
 .bids .win td:first-child { font-weight: 700; }
 .linkbtn { background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; text-decoration-color: var(--saffron); text-underline-offset: 3px; cursor: pointer; font: 400 13px var(--type); }
 .linkbtn:hover { background: var(--hl-saff); }
+/* tender documents and the AI summary (app.js, documents block) */
+.docs { margin: 0 0 14px; padding-left: 1.2em; font-size: 15px; }
+.docs li, #doc-summary { margin: 6px 0; overflow-wrap: anywhere; }
+.facts dd ul { margin: 0; padding-left: 1.1em; }
 .note { color: var(--ink-3); font-size: 13px; }
 .source-link { margin-top: 22px; text-decoration: none; }
 
