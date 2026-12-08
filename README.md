@@ -63,7 +63,12 @@ Not done (open work, most important first):
 2. **Choose the designs.** Compare the 17 designs with users. Then keep one or two, and delete the rest.
 3. **Closing-date filter.** The API has no `closing_from` or `closing_to` filter. Designs F, K and P need one. P uses a workaround: it reads the first 100 open tenders.
 4. **Public hosting of the full index.** The data owner must decide this. Today only the box serves the full index.
-5. **Fresh GePNIC data.** Collection of open GePNIC tenders is paused (decision of 26 Oct 2026). The newest GePNIC tenders are from about 22 Oct 2026. Do not start those scrapers without the data owner.
+5. **Fresh GePNIC data.** The last new GePNIC data came in on 13 Nov 2026.
+   - The main crawl stopped because no new work was queued after 25 Oct (`plan_new.py` runs only by hand).
+   - The family owner stopped open-tender collection on 13 Nov (commit d564e07 in s1d-labs/gepnic).
+   - Since 28 Nov, most portals fail the hub's checks (see `status.html`).
+   - PR https://github.com/s1d-labs/gepnic/pull/1 brings back a daily poll of open road tenders on two pilot portals. It runs only after the owner lifts the pause.
+   - Awards (AOC) come only from the main crawl, which solves captchas. OpenProcure's rules do not allow that, so the owner decides.
 6. **Design E** sends about 35 count requests for each search. A `group by state` count in the API would make it one request.
 7. **Hindi copy in design Q.** A native speaker must check the strings.
 
