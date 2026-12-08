@@ -80,3 +80,48 @@ CREATE INDEX IF NOT EXISTS tenders_gem_ref ON op.tenders (ref_no) WHERE source =
 CREATE TABLE IF NOT EXISTS op.doc_reads (
   sha256 text PRIMARY KEY, pages int, no_text boolean, text text, read_at timestamptz DEFAULT now()
 );
+-- Search alerts (app/alerts.py, etl/alerts.py). Minimum personal data: the email, and a phone number or Telegram chat
+-- id only when the user adds that channel. Tokens are stored as SHA-256 hashes, never in clear.
+CREATE TABLE IF NOT EXISTS op.users (
+  id          bigserial PRIMARY KEY,
+  email       text NOT NULL UNIQUE,         -- lower case
+  created     timestamptz NOT NULL DEFAULT now(),
+  verified_at timestamptz                   -- set at the first sign-in; unverified rows are deleted after a day
+);
+CREATE TABLE IF NOT EXISTS op.auth_tokens (
+  hash       bytea PRIMARY KEY,             -- sha256 of the token
+  user_id    bigint NOT NULL REFERENCES op.users ON DELETE CASCADE,
+  kind       text NOT NULL CHECK (kind IN ('signin', 'session')),
+  created    timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS op.alerts (
+  id                   bigserial PRIMARY KEY,
+  user_id              bigint NOT NULL REFERENCES op.users ON DELETE CASCADE,
+  name                 text NOT NULL,
+  query                text NOT NULL,       -- the query string as /api/search takes it
+  channel              text NOT NULL CHECK (channel IN ('email', 'whatsapp', 'telegram')),
+  frequency            text NOT NULL CHECK (frequency IN ('instant', 'daily', 'weekly')),
+  created              timestamptz NOT NULL DEFAULT now(),
+  last_sent_at         timestamptz,
+  last_seen_scraped_at timestamptz NOT NULL DEFAULT now(),   -- the digest shows tenders scraped after this
+  active               boolean NOT NULL DEFAULT true
+);
+CREATE INDEX IF NOT EXISTS alerts_user ON op.alerts (user_id);
+CREATE TABLE IF NOT EXISTS op.alert_contacts (
+  user_id     bigint NOT NULL REFERENCES op.users ON DELETE CASCADE,
+  channel     text NOT NULL CHECK (channel IN ('whatsapp', 'telegram')),
+  address     text NOT NULL,                -- WhatsApp: number with country code, digits only; Telegram: chat id
+  opted_in_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, channel)
+);
+CREATE TABLE IF NOT EXISTS op.alert_deliveries (
+  id          bigserial PRIMARY KEY,
+  alert_id    bigint REFERENCES op.alerts ON DELETE CASCADE,
+  sent_at     timestamptz NOT NULL DEFAULT now(),
+  channel     text NOT NULL,
+  count       int NOT NULL,                 -- new tenders in the digest
+  status      text NOT NULL,                -- dry-run, sent, error, no-contact
+  provider_id text                          -- the provider's message id, or the error
+);
+CREATE INDEX IF NOT EXISTS alert_deliveries_alert ON op.alert_deliveries (alert_id, sent_at DESC);

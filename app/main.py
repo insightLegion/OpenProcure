@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from psycopg import sql
 
-from app import ai, documents, status
+from app import ai, alerts, documents, status
 from app.db import OPTS, TTL, gem, hub, ws  # noqa: F401 (OPTS, pools: used by modules and tests through main)
 
 @asynccontextmanager
@@ -355,7 +355,7 @@ def health():
 
 
 # Routes of the other modules (each defines `router`) go here, before the static files take every other path.
-for _m in (status, documents):
+for _m in (status, documents, alerts):
     app.include_router(_m.router)
 
 app.mount("/", StaticFiles(directory=pathlib.Path(__file__).parent / "static", html=True), name="static")
