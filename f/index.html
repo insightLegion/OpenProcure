@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenProcure deadlines: open tenders by closing day</title>
+<meta name="description" content="Plan your bids: open government tenders of India by the day they close. A project of S1D Labs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="f.css">
+<link rel="icon" href="../brand/favicon-32.png" sizes="32x32">
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <a href="https://labs.s1d.me" class="logo"><img src="../brand/wordmark-dark-96.png" alt="s1d labs" height="20"></a>
+    <a href="./" class="name">OpenProcure</a>
+  </div>
+  <form id="search" class="find" role="search">
+    <label for="q" class="sr">Search open tenders</label>
+    <input id="q" type="search" autocomplete="off" maxlength="200" placeholder="Work, buyer or tender ID">
+    <label for="state" class="sr">State</label>
+    <select id="state"><option value="">All states</option></select>
+    <button type="submit">Search</button>
+  </form>
+</header>
+
+<main class="wrap">
+  <section class="plan" aria-labelledby="sum">
+    <h1 id="sum" aria-live="polite">Open tenders by closing day</h1>
+    <p class="sub" id="sub">Counting the next 21 days.</p>
+    <p class="fix" id="fix" hidden></p>
+    <div class="axis" id="axis">
+      <ol class="strip" id="strip" aria-label="Closing days"></ol>
+    </div>
+    <div class="none" id="none" hidden>
+      <p id="none-text"></p>
+      <div class="acts">
+        <button type="button" class="btn" id="show-pub">Show recently published</button>
+        <button type="button" class="btn quiet" id="clear">Clear the search</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="day" id="day" aria-labelledby="day-h">
+    <div class="day-head">
+      <h2 id="day-h"></h2>
+      <button type="button" class="link" id="back" hidden>Back to closing days</button>
+    </div>
+    <ol class="list" id="list"></ol>
+    <button type="button" class="btn quiet" id="more" hidden>Show more</button>
+  </section>
+  <p class="note" id="sample" hidden></p>
+</main>
+
+<footer class="foot">
+  <p>Dates and values are as the portals publish them. Times are portal times (IST). Check each tender on its portal before you bid.</p>
+  <nav class="designs" aria-label="Designs"></nav>
+  <p class="credit">made by <a href="https://github.com/insightLegion">trideep</a></p>
+</footer>
+<script src="../core.js"></script>
+<script src="f.js"></script>
+</body>
+</html>

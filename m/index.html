@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>OpenProcure: find a government tender (large print)</title>
+<meta name="description" content="Search government tenders of India in large, clear print. A project of S1D Labs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="m.css">
+<link rel="icon" href="../brand/favicon-32.png" sizes="32x32">
+</head>
+<body>
+<a class="skip" href="#results-heading">Skip to the results</a>
+<header class="top">
+  <a href="https://labs.s1d.me" class="logo"><picture>
+    <source srcset="../brand/wordmark-dark-96.png" media="(prefers-color-scheme: dark)">
+    <img src="../brand/wordmark-96.png" alt="s1d labs" height="28">
+  </picture></a>
+  <a href="./" class="app">OpenProcure</a>
+</header>
+
+<main id="main">
+  <h1>Find a government tender</h1>
+  <p class="intro" id="intro">Search tenders from government websites in India. Each result tells you what the work is, who buys it, where, how much, and when bids close.</p>
+  <p class="note" id="sample" hidden></p>
+
+  <form id="search" role="search" aria-labelledby="search-heading">
+    <h2 id="search-heading">Search</h2>
+    <div class="field">
+      <label for="q">What work or goods do you want?</label>
+      <p class="hint" id="q-hint">For example: road, school building, computers. You can also type a tender ID.</p>
+      <input id="q" name="q" type="search" autocomplete="off" maxlength="200" aria-describedby="q-hint">
+    </div>
+
+    <fieldset>
+      <legend>Which tenders?</legend>
+      <label class="choice"><input type="radio" name="status" value="open"> Open for bids now</label>
+      <label class="choice"><input type="radio" name="status" value="awarded"> Awarded</label>
+      <label class="choice"><input type="radio" name="status" value="closed"> Closed</label>
+      <label class="choice"><input type="radio" name="status" value="cancelled"> Cancelled</label>
+      <label class="choice"><input type="radio" name="status" value="all"> All tenders</label>
+    </fieldset>
+
+    <div class="field">
+      <label for="state">State</label>
+      <select id="state" name="state"><option value="">All of India</option></select>
+    </div>
+
+    <div class="field">
+      <label for="sort">Order of results</label>
+      <p class="hint" id="sort-hint">“Closing soonest first” shows only tenders that are open for bids.</p>
+      <select id="sort" name="sort" aria-describedby="sort-hint">
+        <option value="closing">Closing soonest first</option><option value="newest">Newest first</option><option value="value">Highest value first</option>
+      </select>
+    </div>
+
+    <button type="submit" class="go">Search</button>
+  </form>
+
+  <section class="results" aria-labelledby="results-heading">
+    <h2 id="results-heading" tabindex="-1">Results</h2>
+    <p class="count" id="count" role="status">Loading tenders.</p>
+    <p class="fix" id="fix"></p>
+    <ol class="list" id="list"></ol>
+    <button type="button" class="more" id="more" hidden>Show 10 more tenders</button>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>A project of S1D Labs. Dates and values are as the government websites publish them. Check each tender on its website before you bid.</p>
+  <nav class="designs" aria-label="Designs"></nav>
+  <p class="credit">made by <a href="https://github.com/insightLegion">trideep</a></p>
+</footer>
+<script src="../core.js"></script>
+<script src="m.js"></script>
+</body>
+</html>

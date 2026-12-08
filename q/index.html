@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>सरकारी निविदा खोजें: OpenProcure</title>
+<meta name="description" content="केंद्र और राज्यों के ई-प्रोक्योरमेंट पोर्टलों की निविदाएँ एक जगह खोजें। S1D Labs की परियोजना।">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Martel+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="q.css">
+<link rel="icon" href="../brand/favicon-32.png" sizes="32x32">
+</head>
+<body>
+<a class="skip" href="#list">सीधे परिणामों पर जाएँ</a>
+<header class="top">
+  <a href="https://labs.s1d.me" class="logo"><img src="../brand/wordmark-96.png" alt="s1d labs" height="22"></a>
+  <a href="./" class="name" lang="en">OpenProcure</a>
+  <a href="../b/" class="lang" data-design lang="en" hreflang="en">English</a>
+</header>
+
+<section class="cover" aria-labelledby="title">
+  <div class="in">
+    <h1 id="title">सरकारी निविदा खोजें</h1>
+    <p class="sub" id="sub">केंद्र और राज्यों के पोर्टलों की निविदाएँ, एक जगह।</p>
+    <form id="search" class="box" role="search">
+      <label for="q" class="sr">निविदा खोजें</label>
+      <input id="q" type="search" autocomplete="off" maxlength="200" enterkeyhint="search" placeholder="जैसे: road, school building" aria-describedby="hint">
+      <button type="submit">खोजें</button>
+    </form>
+    <p class="hint" id="hint">निविदाएँ अंग्रेज़ी में छपती हैं, इसलिए शब्द अंग्रेज़ी में लिखें। सड़क, पुल, भवन जैसे आम शब्द हिंदी में भी चलेंगे।</p>
+    <div class="quick" id="quick" role="group" aria-label="जल्दी चुनें">
+      <button type="button" data-set='{"status":"open","sort":"closing"}'>खुली निविदाएँ</button>
+      <button type="button" data-set='{"status":"awarded","sort":"awarded"}'>सबसे बड़े आवंटन</button>
+      <button type="button" data-set='{"status":"","sort":"newest"}'>नई निविदाएँ</button>
+    </div>
+  </div>
+</section>
+
+<main class="page" id="main">
+  <details class="fwrap" id="fwrap" open>
+  <summary class="fsum">फ़िल्टर <span id="fcount"></span></summary>
+  <form class="filters" id="filters" aria-label="फ़िल्टर">
+    <label>स्थिति <select name="status" id="status">
+      <option value="">सभी</option><option value="open">खुली</option><option value="awarded">आवंटित</option><option value="closed">बंद</option><option value="cancelled">रद्द</option>
+    </select></label>
+    <label>राज्य <select name="state" id="state"><option value="">पूरा भारत</option></select></label>
+    <label>श्रेणी <select name="category" id="category"><option value="">सभी</option></select></label>
+    <label>न्यूनतम लागत <select name="min_value" id="min_value">
+      <option value="">कोई भी</option><option value="1000000">₹10 लाख</option><option value="10000000">₹1 करोड़</option><option value="100000000">₹10 करोड़</option><option value="1000000000">₹100 करोड़</option>
+    </select></label>
+    <label>क्रम <select name="sort" id="sort">
+      <option value="newest">नई पहले</option><option value="closing">जल्द बंद होने वाली पहले</option><option value="value">सबसे अधिक लागत पहले</option><option value="awarded">सबसे बड़ा आवंटन पहले</option><option value="updated">हाल में जोड़ी गई पहले</option>
+    </select></label>
+  </form>
+  </details>
+
+  <div class="head">
+    <h2 id="count" aria-live="polite">&nbsp;</h2>
+    <p class="fix" id="fix" hidden></p>
+  </div>
+  <div class="ledger" id="ledger">
+    <div class="cols" aria-hidden="true"><span>तिथि</span><span>निविदा का विवरण</span><span>राशि</span></div>
+    <ol class="list" id="list" tabindex="-1" aria-label="निविदाएँ"></ol>
+  </div>
+  <button type="button" class="more" id="more" hidden>और निविदाएँ दिखाएँ</button>
+  <p class="note" id="sample" hidden></p>
+</main>
+
+<footer class="foot">
+  <p>निविदाएँ वैसी ही दिखाई गई हैं जैसी पोर्टल उन्हें प्रकाशित करते हैं। कोई भी कदम उठाने से पहले पोर्टल पर निविदा जाँच लें।</p>
+  <nav class="designs" aria-label="डिज़ाइन" lang="en"></nav>
+  <p class="credit" lang="en">made by <a href="https://github.com/insightLegion">trideep</a></p>
+</footer>
+<script src="../core.js"></script>
+<script src="q.js"></script>
+</body>
+</html>

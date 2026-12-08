@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenProcure: every government tender in India, in one search</title>
+<meta name="description" content="Search tenders from central and state e-procurement portals of India in one place. A project of S1D Labs.">
+<meta property="og:title" content="OpenProcure, by S1D Labs">
+<meta property="og:description" content="Every government tender in India, in one search.">
+<meta property="og:image" content="brand/og-image.png">
+<script>/* set the theme before the first paint, so the page does not flash */
+document.documentElement.dataset.theme = localStorage.getItem("op-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "night" : "paper");</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Mukta:wght@400;500;600;700;800&family=Public+Sans:wght@400;500;600;700&family=Tiro+Devanagari+Hindi&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="brand/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="brand/apple-touch-icon.png">
+</head>
+<body class="home">
+<header class="top">
+  <a class="logo" href="https://labs.s1d.me" aria-label="s1d labs">
+    <img class="for-paper" src="brand/wordmark-96.png" alt="s1d labs" width="85" height="24">
+    <img class="for-night" src="brand/wordmark-dark-96.png" alt="" width="85" height="24">
+  </a>
+  <a class="name" href="./">OpenProcure</a>
+  <nav class="nav" aria-label="Sections">
+    <a href="?status=open&amp;sort=closing">Open now</a>
+    <a href="?status=awarded&amp;sort=awarded">Biggest awards</a>
+    <a href="status.html">Portal status</a>
+    <a href="api/docs" class="live-only">API</a>
+  </nav>
+  <div class="mode" role="group" aria-label="Colour theme">
+    <button type="button" data-mode="paper">Paper</button><button type="button" data-mode="night">Night</button>
+  </div>
+</header>
+
+<div id="banner" class="banner" hidden>
+  <span class="pulse" aria-hidden="true"></span>
+  <span>New tenders came in since you opened this page.</span>
+  <button type="button" id="reload">Show them</button>
+</div>
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-text">
+    <p class="kicker"><span class="hi" lang="hi">भारत की सरकारी निविदाएँ</span> OpenProcure by s1d labs</p>
+    <h1 id="hero-title" class="big">Every government tender in India, in one search.</h1>
+    <p class="lede">Central and state departments publish tenders on more than fifty separate portals.
+      We read them all into one index. Find work, see who won and for how much, and follow a search as new tenders come in.</p>
+    <form id="search" class="search" role="search">
+      <label for="q" class="sr">Search tenders</label>
+      <input id="q" name="q" type="search" autocomplete="off" placeholder="Road, hospital, a buyer, a place or a tender ID" maxlength="200">
+      <button type="submit">Search</button>
+    </form>
+    <div class="stat" aria-live="off">
+      <p class="figure"><span class="num" id="n-big">0</span><span class="unit" id="n-unit">crore</span></p>
+      <p class="figure-label">tenders from <b id="n-portals">all</b> portals</p>
+      <p class="fine">One row is one tender notice. Values are as the portals publish them. An award is the contract value, not money spent.</p>
+    </div>
+    <p class="sample" id="sample" hidden>This public preview searches a sample of <b id="n-sample"></b> tenders.
+      The full index runs on the S1D Labs server.</p>
+    <p class="live"><span class="pulse" aria-hidden="true"></span><span id="sync">Reading the index</span></p>
+  </div>
+  <aside class="register" aria-labelledby="reg-title">
+    <h2 id="reg-title">Just read from the portals</h2>
+    <ol id="ticker" class="ticker" aria-live="off"></ol>
+    <p class="reg-foot">The register updates every 15 minutes while the scrapers run.</p>
+  </aside>
+</section>
+
+<main class="layout" id="results">
+  <aside class="filters" aria-label="Filters">
+    <details id="filters-box" open>
+      <summary>Filters</summary>
+      <form id="filters">
+        <fieldset>
+          <legend>Status</legend>
+          <div class="seg" role="radiogroup">
+            <label><input type="radio" name="status" value="all" checked> All</label>
+            <label><input type="radio" name="status" value="open"> Open</label>
+            <label><input type="radio" name="status" value="awarded"> Awarded</label>
+            <label><input type="radio" name="status" value="closed"> Closed</label>
+            <label><input type="radio" name="status" value="cancelled"> Cancelled</label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Category</legend>
+          <div id="cats" class="checks"></div>
+        </fieldset>
+        <label class="field">State or portal
+          <select id="state" name="state">
+            <option value="">All of India</option>
+          </select>
+        </label>
+        <fieldset class="pair">
+          <legend>Estimated value (₹ lakh)</legend>
+          <label><span class="sr">Minimum</span><input type="number" name="min_lakh" min="0" step="any" placeholder="From"></label>
+          <label><span class="sr">Maximum</span><input type="number" name="max_lakh" min="0" step="any" placeholder="To"></label>
+        </fieldset>
+        <fieldset class="pair">
+          <legend>Published</legend>
+          <label><span class="sr">From date</span><input type="date" name="published_from"></label>
+          <label><span class="sr">To date</span><input type="date" name="published_to"></label>
+        </fieldset>
+        <label class="field">Buyer contains
+          <input type="text" name="org" minlength="3" maxlength="100" placeholder="e.g. Public Works">
+        </label>
+        <label class="field">Winner contains
+          <input type="text" name="winner" minlength="3" maxlength="100" placeholder="Firm name">
+        </label>
+        <div class="actions">
+          <button type="submit" class="btn solid">Apply filters</button>
+          <button type="reset" class="btn">Clear all</button>
+        </div>
+      </form>
+    </details>
+  </aside>
+
+  <section class="results" aria-labelledby="count">
+    <div class="quick" id="quick"></div>
+    <div class="bar" id="bar">
+      <h2 id="count" aria-live="polite">Loading tenders</h2>
+      <a id="feed" class="feedlink" href="#">Follow this search (Atom feed)</a>
+      <label class="sort">Sort
+        <select id="sort">
+          <option value="newest">Newest first</option>
+          <option value="closing">Closing soonest (open only)</option>
+          <option value="value">Highest estimate</option>
+          <option value="awarded">Highest award</option>
+          <option value="updated">Recently updated</option>
+        </select>
+      </label>
+    </div>
+    <p id="fix" class="fix" hidden></p>
+    <ol id="list" class="list"></ol>
+    <nav class="pager" aria-label="Pages">
+      <button type="button" id="prev" class="btn">Previous</button>
+      <span id="pageinfo"></span>
+      <button type="button" id="next" class="btn">Next</button>
+    </nav>
+  </section>
+</main>
+
+<div id="scrim" class="scrim" hidden></div>
+<aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="d-title" hidden tabindex="-1">
+  <button type="button" id="close" class="close" aria-label="Close details">×</button>
+  <div id="detail"></div>
+</aside>
+
+<footer class="foot">
+  <a class="logo" href="https://labs.s1d.me" aria-label="s1d labs">
+    <img class="for-paper" src="brand/wordmark-96.png" alt="s1d labs" width="85" height="24">
+    <img class="for-night" src="brand/wordmark-dark-96.png" alt="" width="85" height="24">
+  </a>
+  <p>OpenProcure is a project of S1D Labs. Data: public records of central and state e-procurement portals and GeM, collected by the S1D Labs scrape pool.
+    Check each tender on its portal before you act on it. Design after <a href="https://labs.s1d.me/the-eci-project">The ECI Project</a>.
+    <a href="data.html">Open data: API, OCDS, bulk files and MCP server</a>.</p>
+  <nav class="designs" aria-label="Designs"></nav>
+  <p class="credit">made by <a href="https://github.com/insightLegion">trideep</a></p>
+</footer>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

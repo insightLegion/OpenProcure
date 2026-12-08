@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Alerts: OpenProcure</title>
+<meta name="description" content="Get new government tenders of a search by email, WhatsApp or Telegram.">
+<script>/* set the theme before the first paint, so the page does not flash */
+document.documentElement.dataset.theme = localStorage.getItem("op-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "night" : "paper");</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Mukta:wght@400;500;600;700;800&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="brand/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="brand/apple-touch-icon.png">
+</head>
+<body class="home"><!-- "home": style.css folds .big and .kicker away on result pages; this page keeps them -->
+<header class="top">
+  <a class="logo" href="https://labs.s1d.me" aria-label="s1d labs">
+    <img class="for-paper" src="brand/wordmark-96.png" alt="s1d labs" width="85" height="24">
+    <img class="for-night" src="brand/wordmark-dark-96.png" alt="" width="85" height="24">
+  </a>
+  <a class="name" href="./">OpenProcure</a>
+  <nav class="nav" aria-label="Sections">
+    <a href="./">Search</a>
+    <a href="./?status=open&amp;sort=closing">Open now</a>
+    <a href="account.html" aria-current="page">Alerts</a>
+  </nav>
+  <div class="mode" role="group" aria-label="Colour theme">
+    <button type="button" data-mode="paper">Paper</button><button type="button" data-mode="night">Night</button>
+  </div>
+</header>
+
+<main class="acct">
+  <p class="kicker">OpenProcure alerts</p>
+  <h1 class="big">New tenders of your search, sent to you.</h1>
+  <p id="notice" class="notice" role="status" hidden></p>
+
+  <section id="unsub" hidden aria-labelledby="unsub-title">
+    <h2 id="unsub-title">Stop this alert</h2>
+    <p>Press the button to stop the alert of this link. You do not need to sign in.</p>
+    <button type="button" id="unsub-go" class="btn solid">Stop the alert</button>
+  </section>
+
+  <section id="signin" hidden aria-labelledby="signin-title">
+    <h2 id="signin-title">Sign in</h2>
+    <p>We send a sign-in link to your email address. You do not need a password. The link works one time, for 15 minutes.</p>
+    <form id="signin-form" class="inline">
+      <label class="field">Email address
+        <input type="email" name="email" required maxlength="254" autocomplete="email">
+      </label>
+      <button type="submit" class="btn solid">Send the link</button>
+    </form>
+  </section>
+
+  <section id="account" hidden>
+    <p class="who">Signed in as <b id="email"></b>. <button type="button" id="logout" class="linkbtn">Sign out</button></p>
+    <p id="dry" class="sample" hidden>Alerts are in test mode. Nothing is sent yet: the server writes each message to its log.</p>
+
+    <section id="new" class="card" hidden aria-labelledby="new-title">
+      <h2 id="new-title">New alert</h2>
+      <form id="new-form">
+        <label class="field">Name
+          <input name="alertname" required maxlength="100">
+        </label>
+        <p class="query" id="new-query"></p>
+        <div class="pick">
+          <label class="field">Send by <select name="channel"></select></label>
+          <label class="field">How often <select name="frequency"></select></label>
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn solid">Make the alert</button>
+          <button type="button" id="new-cancel" class="btn">Cancel</button>
+        </div>
+      </form>
+    </section>
+
+    <h2>Your alerts</h2>
+    <ol id="alerts" class="alerts"></ol>
+
+    <h2>Where alerts go</h2>
+    <dl class="channels">
+      <dt>Email</dt><dd id="ch-email"></dd>
+      <dt>WhatsApp</dt><dd id="ch-whatsapp"></dd>
+      <dt>Telegram</dt><dd id="ch-telegram"></dd>
+    </dl>
+
+    <h2>Your data</h2>
+    <p>We keep your email address. We keep a WhatsApp number or a Telegram chat only when you add it.
+      We use them only to send your alerts. Delete your account to remove all of it.</p>
+    <button type="button" id="delete-me" class="btn">Delete my account</button>
+  </section>
+</main>
+
+<footer class="foot">
+  <a class="logo" href="https://labs.s1d.me" aria-label="s1d labs">
+    <img class="for-paper" src="brand/wordmark-96.png" alt="s1d labs" width="85" height="24">
+    <img class="for-night" src="brand/wordmark-dark-96.png" alt="" width="85" height="24">
+  </a>
+  <p>OpenProcure is a project of S1D Labs. Data: public records of central and state e-procurement portals and GeM, collected by the S1D Labs scrape pool.
+    Check each tender on its portal before you act on it.</p>
+  <p class="credit">made by <a href="https://github.com/insightLegion">trideep</a></p>
+</footer>
+<script src="core.js"></script>
+<script src="account.js"></script>
+</body>
+</html>

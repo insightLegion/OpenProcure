@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buyers: OpenProcure</title>
+<meta name="description" content="Find the government offices that publish tenders in India, and read each one's record: tenders, open work, values, places and awards. A project of S1D Labs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Martel+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="n.css">
+<link rel="icon" href="../brand/favicon-32.png" sizes="32x32">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the buyers</a>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="mark" href="https://labs.s1d.me"><img src="../brand/wordmark-96.png" alt="s1d labs" height="24"></a>
+    <a class="name" href="./">OpenProcure <span>buyers</span></a>
+  </div>
+  <form class="wrap find" id="find" role="search">
+    <label class="find-l" for="q">Find the offices that buy</label>
+    <div class="find-row">
+      <input id="q" name="q" type="search" autocomplete="off" spellcheck="false" placeholder="Work or goods, for example road, CCTV, bridge">
+      <label class="sr" for="state">State</label>
+      <select id="state" name="state"><option value="">All states</option></select>
+      <button type="submit">Search</button>
+    </div>
+    <p class="hint">The list shows the buyers whose tenders match your words, the busiest first.</p>
+  </form>
+</header>
+
+<main id="main" class="wrap" tabindex="-1">
+  <p class="sample" id="sample" hidden></p>
+  <div id="view" aria-live="polite"></div>
+</main>
+
+<footer class="wrap foot">
+  <p>Data: the tender notices of the central and state e-procurement portals and GeM, as the portals publish them. An award value is the value in the award notice, not money spent.</p>
+  <nav class="designs" aria-label="Designs"></nav>
+  <p class="credit">made by <a href="https://github.com/insightLegion">trideep</a></p>
+</footer>
+<script src="../core.js"></script>
+<script src="n.js"></script>
+</body>
+</html>

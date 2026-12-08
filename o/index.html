@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your watchlist: OpenProcure</title>
+<meta name="description" content="A daily briefing of Indian government tenders: the words, buyers, states and values you follow, and what is new since your last visit. A project of S1D Labs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..100,400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="o.css">
+<link rel="icon" href="../brand/favicon-32.png" sizes="32x32">
+</head>
+<body>
+<a class="skip" href="#brief">Skip to the briefing</a>
+<div class="sheet">
+  <div class="mast-top">
+    <a class="mark" href="https://labs.s1d.me"><img src="../brand/wordmark-96.png" alt="s1d labs" height="22"></a>
+    <span class="name">OpenProcure watchlist</span>
+  </div>
+  <header class="mast">
+    <div class="date" id="date">
+      <span class="day" id="day"></span>
+      <span class="dm"><span id="weekday"></span><span id="month"></span></span>
+    </div>
+  </header>
+
+  <main id="brief" tabindex="-1">
+    <p class="sample" id="sample" hidden></p>
+    <div class="adopt" id="adopt" hidden></div>
+    <p class="summary" id="summary" aria-live="polite">Reading your watches.</p>
+
+    <section class="watches" aria-labelledby="w-h">
+      <h2 id="w-h" class="sr">Your watches</h2>
+      <ul class="chips" id="chips"></ul>
+      <form class="add" id="add">
+        <label for="watch-in">Add a watch</label>
+        <div class="add-row">
+          <input id="watch-in" type="text" autocomplete="off" spellcheck="false" aria-describedby="add-help add-err" placeholder="bridge, buyer:NHAI, state:Assam, over:1 crore">
+          <button type="submit">Watch</button>
+        </div>
+        <p class="help" id="add-help">Type words, or start with <b>buyer:</b>, <b>state:</b> or <b>over:</b> (a value in lakh or crore).</p>
+        <p class="err" id="add-err" role="alert"></p>
+        <div class="suggest" id="suggest"></div>
+      </form>
+    </section>
+
+    <div id="sections"></div>
+
+    <section class="soon" aria-labelledby="soon-h">
+      <h2 id="soon-h">Closing soon on your watches</h2>
+      <div id="soon"><p class="quiet">Reading the open tenders.</p></div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>Your watches and the time of your last visit stay in this browser only. Data: the tender notices of the central and state portals and GeM, as the portals publish them.</p>
+    <nav class="designs" aria-label="Designs"></nav>
+    <p class="credit">made by <a href="https://github.com/insightLegion">trideep</a></p>
+  </footer>
+</div>
+<script src="../core.js"></script>
+<script src="o.js"></script>
+</body>
+</html>

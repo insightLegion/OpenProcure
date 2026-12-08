@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenProcure: tenders by state</title>
+<meta name="description" content="Choose a state on the map of India and see its government tenders. A project of S1D Labs.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="e.css">
+<link rel="icon" href="../brand/favicon-32.png" sizes="32x32">
+</head>
+<body>
+<header class="top">
+  <a href="https://labs.s1d.me" class="logo"><img src="../brand/wordmark-96.png" alt="s1d labs" height="22"></a>
+  <a href="./" class="name">OpenProcure</a>
+  <form id="search" role="search">
+    <label for="q" class="sr">Search tenders</label>
+    <input id="q" type="search" autocomplete="off" maxlength="200" placeholder="Search tenders or a tender ID">
+    <button type="submit">Search</button>
+  </form>
+</header>
+<p id="sample" class="sample" hidden></p>
+
+<main class="wrap">
+  <section class="mapside" aria-labelledby="map-h">
+    <h1 id="map-h">Choose a state</h1>
+    <p class="hint" id="map-hint">The shade shows how many tenders match your search. Use the arrow keys to move between states.</p>
+    <div class="map" id="map" role="group" aria-labelledby="map-h" aria-describedby="map-hint"></div>
+    <p class="readout" id="readout">Select a state to see its count.</p>
+    <div class="legend" aria-label="Key">
+      <ol class="steps" id="steps"></ol>
+      <p class="nodata"><span class="sw hatch" aria-hidden="true"></span>No portal in the data</p>
+    </div>
+    <div class="central" id="central"></div>
+  </section>
+
+  <section class="list" aria-labelledby="list-h">
+    <div class="listhead">
+      <h2 id="list-h">All states</h2>
+      <button type="button" id="clear-state" class="ghost" hidden>Show all states</button>
+    </div>
+    <p class="count" id="count" aria-live="polite">&nbsp;</p>
+    <p class="fix" id="fix"></p>
+    <div class="tools">
+      <fieldset class="seg" id="status">
+        <legend class="sr">Status</legend>
+        <label><input type="radio" name="status" value=""><span>All</span></label>
+        <label><input type="radio" name="status" value="open"><span>Open</span></label>
+        <label><input type="radio" name="status" value="awarded"><span>Awarded</span></label>
+        <label><input type="radio" name="status" value="closed"><span>Closed</span></label>
+      </fieldset>
+      <label class="sortl">Sort
+        <select id="sort">
+          <option value="newest">Newest first</option>
+          <option value="closing">Closing soonest</option>
+          <option value="value">Highest value</option>
+        </select>
+      </label>
+    </div>
+    <ul class="rows" id="rows"></ul>
+    <button type="button" id="load" class="more" hidden>Show more tenders</button>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Data from the e-procurement portals of India, as the portals publish it. <a href="https://labs.s1d.me">S1D Labs</a></p>
+  <nav class="designs" aria-label="Designs"></nav>
+  <p class="credit">made by <a href="https://github.com/insightLegion">trideep</a></p>
+</footer>
+<script src="../core.js"></script>
+<script src="e.js"></script>
+</body>
+</html>
