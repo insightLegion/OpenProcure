@@ -41,6 +41,7 @@ def test_signed_links():
     assert alerts.unsign(s.replace("u-12", "u-13")) is None          # another alert id: the signature fails
     assert alerts.unsign(s[:-1] + ("0" if s[-1] != "0" else "1")) is None
     assert alerts.unsign("nonsense") is None and alerts.unsign("") is None
+    assert alerts.unsign("ü-12-" + s.split("-")[2]) is None          # not ASCII: no error, only "not valid"
 
 
 def test_parse_query_and_page_link():
@@ -97,7 +98,8 @@ def sign_in(client, email):
     r = client.post("/api/auth/request", json={"email": email}, headers=H)
     assert r.status_code == 200
     token = r.json()["dev_link"].split("#token=")[1]
-    assert client.get("/api/auth/verify", params={"token": token}).status_code == 200
+    assert client.get("/api/auth/verify", params={"token": token}).status_code == 403   # a plain link: refused, not used up
+    assert client.get("/api/auth/verify", params={"token": token}, headers=H).status_code == 200
     return token
 
 
@@ -108,7 +110,7 @@ def test_sign_in_alerts_and_unsubscribe(client):
     assert client.post("/api/auth/request", json={"email": "not-an-email"}, headers=H).status_code == 422
     assert client.get("/api/me").status_code == 401
     token = sign_in(client, email)
-    assert client.get("/api/auth/verify", params={"token": token}).status_code == 400         # one time only
+    assert client.get("/api/auth/verify", params={"token": token}, headers=H).status_code == 400   # one time only
     assert "#token=" in senders.OUTBOX.read_text()                                              # dry-run: the link is logged
     try:
         assert client.get("/api/me").json()["email"] == email
@@ -153,7 +155,7 @@ def test_expired_sign_in_link(client):
                         (f"test-{secrets.token_hex(4)}@example.invalid",)).fetchone()[0]
         try:
             token = alerts.new_token(c, uid, "signin", timedelta(minutes=-1))
-            assert client.get("/api/auth/verify", params={"token": token}).status_code == 400
+            assert client.get("/api/auth/verify", params={"token": token}, headers=H).status_code == 400
         finally:
             c.execute("DELETE FROM op.users WHERE id = %s", (uid,))
 

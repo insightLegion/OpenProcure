@@ -61,8 +61,8 @@ def sign(*parts) -> str:
 
 
 def unsign(token: str) -> list[str] | None:
-    msg, _, _ = token.rpartition("-")
-    return msg.split("-") if msg and hmac.compare_digest(sign(msg), token) else None
+    msg, _, _ = token.rpartition("-")   # bytes: compare_digest refuses str with non-ASCII letters
+    return msg.split("-") if msg and hmac.compare_digest(sign(msg).encode(), token.encode()) else None
 
 
 # shortcut: counters live in this process only, and behind a proxy every request has the proxy's address; use the
@@ -171,14 +171,16 @@ def auth_request(body: SignIn, request: Request):
     # The token is in the #fragment: browsers do not send it to the server, so it is not in access logs, and mail
     # link scanners that do not run JavaScript cannot use it up. account.html sends it to /api/auth/verify.
     link = f"{link_base}account.html#token={token}"
-    senders.send("email", email, {"subject": "Your OpenProcure sign-in link",
-                                  "text": f"Open this link to sign in to OpenProcure:\n\n{link}\n\n"
-                                          "The link works one time, for 15 minutes. "
-                                          "If you did not ask for it, do nothing: no account is opened."})
+    status, _ = senders.send("email", email, {"subject": "Your OpenProcure sign-in link",
+                                              "text": f"Open this link to sign in to OpenProcure:\n\n{link}\n\n"
+                                                      "The link works one time, for 15 minutes. "
+                                                      "If you did not ask for it, do nothing: no account is opened."})
+    if status == "error":
+        raise HTTPException(502, "the email service did not take the message: try again later")
     return {"ok": True, **({"dev_link": link} if senders.env("ALERTS_DEV") == "1" else {})}
 
 
-@router.get("/api/auth/verify")
+@router.get("/api/auth/verify", dependencies=W)   # the header: a plain link or image on another site cannot sign you in
 def auth_verify(token: str, response: Response):
     with conn() as c:
         row = c.execute("""DELETE FROM op.auth_tokens WHERE hash = %s AND kind = 'signin'
@@ -253,7 +255,7 @@ def delete_contact(channel: Literal["whatsapp", "telegram"], u: dict = Depends(u
 def telegram_webhook(update: dict, x_telegram_bot_api_secret_token: str | None = Header(None)):
     """Telegram calls this when someone writes to the bot. "/start <signed link>" from account.html connects the chat."""
     want = senders.env("TELEGRAM_WEBHOOK_SECRET")
-    if not want or not hmac.compare_digest(want, x_telegram_bot_api_secret_token or ""):
+    if not want or not hmac.compare_digest(want.encode(), (x_telegram_bot_api_secret_token or "").encode()):
         raise HTTPException(403, "bad secret")
     m = update.get("message") or {}
     words = str(m.get("text", "")).split()

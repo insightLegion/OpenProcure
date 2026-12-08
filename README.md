@@ -57,7 +57,7 @@ Done:
 - AI help: `/api/analyze` and `/api/ask` (see [AI help](#ai-help)). The code is done and tested without a key. A live answer is not tested yet: the server has no key.
 - Search alerts, structure only: sign-in by email link, alerts by email, WhatsApp or Telegram, a digest after each sync. Nothing is sent yet (see [Alerts: setup](#alerts-setup)).
 - Seventeen test designs (A to Q) over one shared data layer, on GitHub Pages. The design switcher slides sideways on a phone and has Prev and Next links.
-- Tests: 22, with pytest. GitHub Actions CI runs them on each push.
+- Tests: 31, with pytest. GitHub Actions CI runs them on each push.
 
 Not done (open work, most important first):
 
@@ -127,6 +127,7 @@ The box already has Postgres and `~/.pgpass`. Passwords come from `~/.pgpass`, n
    tmux new -d -s op-web  'cd ~/OpenProcure && ~/.venvs/openprocure/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000'
    ```
 5. Open http://localhost:8000 through VS Code port forwarding (Ports panel) or `ssh -L 8000:127.0.0.1:8000`.
+   Use the name `localhost`: the sign-in cookie of alerts is Secure, and browsers accept it on plain HTTP only for `localhost`.
 6. Run the tests: `~/.venvs/openprocure/bin/python -m pytest -q`
 
 Settings (environment variables):
