@@ -34,7 +34,7 @@ impeccable design skill.
 
 ## Status
 
-Status on 7 Dec 2026.
+Status on 8 Dec 2026.
 
 Done:
 
@@ -60,15 +60,17 @@ Done:
 - Atom feed: every search has a feed.
 - AI help: `/api/analyze` and `/api/ask` (see [AI help](#ai-help)). The code is done and tested without a key. A live answer is not tested yet: the server has no key.
 - Search alerts, structure only: sign-in by email link, alerts by email, WhatsApp or Telegram, a digest after each sync. Nothing is sent yet (see [Alerts: setup](#alerts-setup)).
-- Seventeen test designs (A to Q) over one shared data layer, on GitHub Pages. The design switcher slides sideways on a phone and has Prev and Next links.
-- Tests: 31, with pytest. GitHub Actions CI runs them on each push.
+- Portal status (`status.html`, `/api/status`): which tender portals answer now, from the hub's probes, next to the tenders we hold.
+- Bidder and buyer records (`bidder.html`, `/api/bidder`, `/api/buyer`): a firm's wins, buyers, the firms it bids alongside, and warning signs (single-bid awards, repeat pairs, price gaps); the signs also show on the tender page. Built: 835,613 firms, 12,899 buyers, 1.48 M co-bidder pairs.
+- Read the documents (`/api/tender/{source}/{id}/documents` and `/read`): list, open and read a tender's stored files, with a short AI summary. Needs the store key and the AI key to return file text.
 - Open data (see [Open data](#open-data)): OCDS 1.1 routes, bulk OCDS files in the bucket, a free MCP server at `/mcp`, and the page `data.html`.
-- Tests: 26, with pytest. GitHub Actions CI runs them on each push.
+- Sixteen test designs (A to Q, without C; A is the one in use, the rest archived with a banner) over one shared data layer, on GitHub Pages. The design switcher slides sideways on a phone and has Prev and Next links.
+- Tests: 54, with pytest. GitHub Actions CI runs them on each push.
 
 Not done (open work, most important first):
 
 1. **AI key.** Put `OPENCODE_API_KEY` in `~/.config/openprocure/ai.env`. Then test `/api/ask` and `/api/analyze`. The free model can refuse calls from a server ("Free usage limit reached"). If it does, set `OPENPROCURE_AI_MODEL` to a paid model.
-2. **Choose the designs.** Compare the 17 designs with users. Then keep one or two, and delete the rest.
+2. **Choose the designs.** Compare the designs with users. Then keep one or two, and delete the rest.
 3. **Closing-date filter.** The API has no `closing_from` or `closing_to` filter. Designs F, K and P need one. P uses a workaround: it reads the first 100 open tenders.
 4. **Public hosting of the full index.** The data owner must decide this. Today only the box serves the full index.
 5. **Fresh GePNIC data.** The last new GePNIC data came in on 13 Nov 2026.
