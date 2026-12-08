@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portal status: which tender portals work now · OpenProcure</title>
+<meta name="description" content="Which central and state tender portals of India work now, and the tenders OpenProcure holds from each one.">
+<script>/* set the theme before the first paint, so the page does not flash */
+document.documentElement.dataset.theme = localStorage.getItem("op-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "night" : "paper");</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Mukta:wght@400;500;600;700;800&family=Public+Sans:wght@400;500;600;700&family=Tiro+Devanagari+Hindi&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="brand/favicon-32.png" sizes="32x32">
+</head>
+<body class="home status-page">
+<header class="top">
+  <a class="logo" href="https://labs.s1d.me" aria-label="s1d labs">
+    <img class="for-paper" src="brand/wordmark-96.png" alt="s1d labs" width="85" height="24">
+    <img class="for-night" src="brand/wordmark-dark-96.png" alt="" width="85" height="24">
+  </a>
+  <a class="name" href="./">OpenProcure</a>
+  <nav class="nav" aria-label="Sections">
+    <a href="./?status=open&amp;sort=closing">Open now</a>
+    <a href="status.html" aria-current="page">Portal status</a>
+  </nav>
+  <div class="mode" role="group" aria-label="Colour theme">
+    <button type="button" data-mode="paper">Paper</button><button type="button" data-mode="night">Night</button>
+  </div>
+</header>
+
+<main class="st">
+  <p class="kicker"><span class="hi">पोर्टल की स्थिति</span> OpenProcure by s1d labs</p>
+  <h1 class="big">Which tender portals work now</h1>
+  <p class="lede" id="st-lede">Reading the last checks…</p>
+  <p class="st-note">Our checker runs outside India, about every four minutes. Many portals refuse it, but they can still work for users in India.
+    When a portal does not work, you can still search the tenders we copied from it.</p>
+
+  <dl class="st-key" aria-label="What each state means">
+    <div><dt><span class="st-dot" data-s="up"></span>Up</dt><dd>The portal showed its normal page.</dd></div>
+    <div><dt><span class="st-dot" data-s="refuses our checker"></span>Refuses our checker</dt><dd>HTTP 403 to our checker. It can work for you.</dd></div>
+    <div><dt><span class="st-dot" data-s="not the normal page"></span>Not the normal page</dt><dd>It answered with a notice or a block page.</dd></div>
+    <div><dt><span class="st-dot" data-s="not answering"></span>Not answering</dt><dd>No answer in 20 seconds, or a server error.</dd></div>
+  </dl>
+
+  <div class="st-wrap">
+    <table class="st-table" aria-describedby="st-lede">
+      <thead><tr>
+        <th scope="col">Portal</th><th scope="col">Last check</th><th scope="col">Last time up</th>
+        <th scope="col">Last 24 hours <span class="st-sub">(one cell an hour, oldest first: green up, saffron part of the hour, red down)</span></th>
+        <th scope="col" class="st-n">Tenders we hold</th><th scope="col" class="st-n">Open now</th>
+      </tr></thead>
+      <tbody id="st-rows">
+        <tr class="st-skel"><td colspan="6">Loading the portals…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+
+<footer class="foot">
+  <a class="logo" href="https://labs.s1d.me" aria-label="s1d labs">
+    <img class="for-paper" src="brand/wordmark-96.png" alt="s1d labs" width="85" height="24">
+    <img class="for-night" src="brand/wordmark-dark-96.png" alt="" width="85" height="24">
+  </a>
+  <p>The checks come from the S1D Labs scrape hub. A portal can work for some users and fail for others: check the portal itself before you act.</p>
+  <p class="credit">made by <a href="https://github.com/insightLegion">trideep</a></p>
+</footer>
+<script src="core.js"></script>
+<script src="status.js"></script>
+</body>
+</html>

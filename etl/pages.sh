@@ -4,6 +4,7 @@ set -euo pipefail
 site=$(mktemp -d)
 cp -r app/static/. "$site"/
 "${PYTHON:-python3}" etl/sample.py "$site"
+curl -sf http://127.0.0.1:8000/api/status -o "$site/data/status.json" || echo "no portal status snapshot: is op-web running?"
 touch "$site/.nojekyll"
 url=$(git remote get-url origin)
 cd "$site"

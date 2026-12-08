@@ -68,6 +68,24 @@
         ],
         "createdAt": "2026-12-07T01:42:44.700Z",
         "reason": "Ledger double rule touches the column-head row on purpose; the head text has its own padding"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "app/static/status.html"
+        ],
+        "createdAt": "2026-12-08T04:18:30.064Z",
+        "reason": "Shared design A stylesheet (style.css); the owner chose these ECI animations; the status page itself uses neither"
+      },
+      {
+        "rule": "repeating-stripes-gradient",
+        "value": "*",
+        "files": [
+          "app/static/status.html"
+        ],
+        "createdAt": "2026-12-08T04:18:30.072Z",
+        "reason": "Shared design A stylesheet (style.css); the owner chose these ECI animations; the status page itself uses neither"
       }
     ]
   }
