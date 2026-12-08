@@ -87,7 +87,7 @@ def release(t: dict, tenderers: list[str] | None = None) -> dict:
         "procurementMethodDetails": t["tender_type"],
         "mainProcurementCategory": CATEGORY.get(t["category"]),
         "tenderPeriod": drop_empty({"startDate": iso(t["published"]), "endDate": iso(t["closing"])}),
-        "numberOfTenderers": t["bids"] if t["bids"] is not None else (len(tenderers) or None),
+        "numberOfTenderers": t["bids"] or len(tenderers) or None,   # 0 bids: the portal does not show them yet
         "tenderers": tenderers,
         "documents": [{"id": "portal", "documentType": "tenderNotice", "title": "The tender on the portal",
                        "url": t["url"], "format": "text/html", "language": "en"}] if t["url"] else None,
@@ -125,7 +125,8 @@ async def local_get(path: str, query: str = "") -> dict:
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://op.local") as c:
         r = await c.get(path + ("?" + query if query else ""))
     if r.status_code != 200:
-        raise HTTPException(r.status_code, r.json().get("detail"))
+        json_body = r.headers.get("content-type", "").startswith("application/json")
+        raise HTTPException(r.status_code, r.json().get("detail") if json_body else r.text[:200])
     return r.json()
 
 

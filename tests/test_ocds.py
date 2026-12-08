@@ -49,9 +49,10 @@ def test_awarded_tender():
 
 def test_open_cancelled_and_gem():
     r = release(row(stage="To_be_Opened", winner=None, award_value=None, awarded_on=None, estimate=955614,
-                    closing=datetime(2099, 1, 1), tender_type="Direct Bid", dept=None))
+                    closing=datetime(2099, 1, 1), tender_type="Direct Bid", dept=None, bids=0))
     valid(r)
     assert r["tag"] == ["tender"] and r["tender"]["status"] == "active" and "awards" not in r
+    assert "numberOfTenderers" not in r["tender"]              # 0 bids before the opening: not known yet
     assert r["tender"]["value"] == {"amount": 955614, "currency": "INR"}
     assert "procurementMethod" not in r["tender"] and r["tender"]["procurementMethodDetails"] == "Direct Bid"
     assert [p["roles"] for p in r["parties"]] == [["buyer"]]
