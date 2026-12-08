@@ -90,6 +90,7 @@ Files:
 |---|---|
 | `app/main.py` | The API: search, tender, meta, feed, AI routes, caches, spelling fixes |
 | `app/ai.py` | Calls the language model (OpenCode Zen, an OpenAI-compatible API) |
+| `app/documents.py` | Tender documents: list, download, text (pypdf), and the AI reading |
 | `app/static/core.js` | The data layer shared by all designs: formatting, API calls, the static sample search, the design switcher |
 | `app/static/index.html`, `app.js`, `style.css` | Design A |
 | `app/static/<letter>/` | Designs B to Q |
@@ -179,6 +180,10 @@ All routes are GET unless marked.
 | `/api/meta` | Portals with counts, categories, total, open now, last sync, `ai` (true when the server has a key) |
 | `/api/ask?text=` | A question in words turned into search parameters: `{params, explain}`. 503 without a key. |
 | POST `/api/analyze` | A short summary of a search result: `{text, model}`. 503 without a key. |
+| `/api/tender/{source}/{tender_id}/documents` | The tender's documents: `{store, ai, documents: [{n, name, kind, type, bytes, stored, reason}]}`. Works without keys. |
+| `/api/tender/{source}/{tender_id}/documents/{n}` | One stored document (streamed from the store, at most 50 MB). 503 without the store key. |
+| `/api/tender/{source}/{tender_id}/documents/{n}/text` | Text preview of one stored PDF: `{name, pages, no_text, chars, text}`. 503 without the store key. |
+| POST `/api/tender/{source}/{tender_id}/read` | AI summary of the stored PDFs: `{summary, model, documents, no_text, trimmed}`. 503 without both keys. |
 | `/api/health` | `ok` |
 
 Search parameters: `q` (words or a tender ID), `status` (all, open, awarded, closed, cancelled), `state`, `source`,
@@ -245,6 +250,22 @@ The design skill is impeccable (`npx skills add pbakaus/impeccable`; `skills-loc
 - `/api/analyze` gets only these fields: source, title, buyer, place, category, stage, dates, values and bid count. It **never gets winner names**.
 - `/api/ask` answers are checked against the known states, statuses, categories and sorts. A bad model answer cannot break a search.
 - Without a key, both routes answer 503, `meta.ai` is false, and the designs work without AI.
+
+### Read the documents
+
+- The GePNIC scrapers store each tender's files in one `.tar` in the B2 bucket `gepnic-scrape` (family `gepnic`, owner Sarthak).
+  The hub record gives each file's `key`, byte `range` and `sha256`, so one HTTP Range GET reads one file.
+- **The store key:** the box key (`mybucket env`) reads only `s1d-labs-trideep`. It cannot read `gepnic-scrape` (B2 answers 401).
+  Ask the family owner for a read-only B2 key for `gepnic-scrape`. Put it in `~/.config/openprocure/docs.env`:
+  `OP_DOCS_KEY_ID=...`, `OP_DOCS_KEY=...` (and `OP_DOCS_BUCKET=gepnic-scrape`, the default).
+- `POST .../read` takes the stored PDFs, the notice and tender documents first and results last. It reads at most 6 files and
+  sends text from at most 4 (40,000 characters in all) to the model.
+- The text of each file is read once and kept in `op.doc_reads` (key: sha256). A PDF with almost no text is a scan: `no_text`.
+  There is no OCR.
+- The bidders' names (from the hub record) are taken out of the text before it goes to the model.
+- The answer is checked: only known keys, short strings, lists of at most 12 items. It is kept for 24 h in memory.
+- Most stored files are results: evaluation summaries, award letters (AOC), corrigenda. Few tenders have the NIT stored.
+- eProcure (`eprocure-tenders`) files have no byte range and can be in another store (R2). They are not tested.
 - Free models can keep prompts for training. The prompts hold only public tender records.
 
 ## Steps for a new collaborator

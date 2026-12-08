@@ -3,9 +3,8 @@ import os
 
 import psycopg
 import pytest
-from fastapi.testclient import TestClient
 
-from app.main import TTL, app, ask_filters, like, osa, spell, tsquery
+from app.main import TTL, ask_filters, like, osa, spell, tsquery
 
 WS = os.environ.get("DATABASE_URL", "host=127.0.0.1 dbname=ws_trideep")
 
@@ -79,12 +78,6 @@ def test_op_rupees(raw, want):
         assert c.execute("SELECT op.rupees(%s)", (raw,)).fetchone()[0] == want
 
 
-@pytest.fixture(scope="module")
-def client():
-    with TestClient(app) as c:
-        yield c
-
-
 @needs_db
 def test_search_and_detail(client):
     r = client.get("/api/search", params={"q": "construction", "size": 5})
@@ -145,9 +138,8 @@ def test_ttl_cache():
     assert TTL(-1, 5).put("x", 1) == 1 and TTL(-1, 5).get("x") is None
 
 
-def test_ai_routes_without_key(monkeypatch):
+def test_ai_routes_without_key(monkeypatch, client):
     monkeypatch.setattr("app.ai.key", lambda: None)
-    with TestClient(app) as c:
-        assert c.post("/api/analyze", json={"query": "road", "rows": []}).status_code == 503
-        assert c.get("/api/ask", params={"text": "road works in Assam"}).status_code == 503
-        assert c.post("/api/analyze", json={"rows": [{}] * 101}).status_code == 422   # too many rows
+    assert client.post("/api/analyze", json={"query": "road", "rows": []}).status_code == 503
+    assert client.get("/api/ask", params={"text": "road works in Assam"}).status_code == 503
+    assert client.post("/api/analyze", json={"rows": [{}] * 101}).status_code == 422   # too many rows
