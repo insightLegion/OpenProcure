@@ -167,7 +167,7 @@ async function openDetail(src, id) {
 // ---- tender documents and "Read the documents" (AI); API in app/documents.py. Keep this block together. -----------
 const docsUrl = (box, path) => new URL(`api/tender/${encodeURIComponent(box.dataset.src)}/${encodeURIComponent(box.dataset.id)}/${path}`, location).href;
 const kb = (n) => (n == null ? "" : n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
-const label = (k) => String(k || "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+const label = (k) => String(k || "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()).replace(/\bboq\b/i, "BOQ");
 async function loadDocs() {
   const box = $("#docs"); if (!box) return;
   const r = await fetch(docsUrl(box, "documents")).catch(() => null);
