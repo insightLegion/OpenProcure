@@ -36,10 +36,10 @@ async function firm(name, page) {
   const rec = d.bid_record?.tenders ? `${nf(d.bid_record.wins)} wins in ${nf(d.bid_record.tenders)} tenders bid` : "";
   const pages = Math.ceil(d.total / d.size);
   view(`
-    <p class="kicker">Bidder record</p>
+    <p class="eyebrow">Bidder record</p>
     <h1 class="ptitle">${esc(b.name)}</h1>
-    <p class="match">Matched by name. ${d.names.length > 1 ? `<details><summary>${nf(d.names.length)} spellings on the portals</summary><p>${d.names.map(esc).join("; ")}</p></details>` : "One spelling on the portals."}
-      The same firm can have more names, and two firms can share one name.</p>
+    <div class="match"><p>Matched by the name on the portals. The same firm can have more names, and two firms can share one name.</p>
+      ${d.names.length > 1 ? `<details><summary>${nf(d.names.length)} spellings of this name</summary><p>${d.names.map(esc).join("; ")}</p></details>` : ""}</div>
     <dl class="pstats">
       ${stat("Awards", nf(b.wins), b.first_on ? `${fmtDate(b.first_on)} to ${fmtDate(b.last_on)}` : "")}
       ${stat("Awarded value", rupees(b.value) || "", "as published; not money spent")}
@@ -52,7 +52,7 @@ async function firm(name, page) {
       <section aria-labelledby="h-years"><h2 id="h-years">Awards by year</h2>
         ${table(["Year", "Awards", "Value", "<span class='sr'>Bar</span>"], d.years.filter((y) => y.year).reverse().map((y) => `<tr><td>${y.year}</td>
           <td>${nf(y.wins)}${y.gem_l1 ? `<small> + ${nf(y.gem_l1)} GeM L1</small>` : ""}</td><td>${rupees(y.value)}</td>
-          <td class="barcell" aria-hidden="true"><span class="bar" style="--w:${(100 * (y.wins + y.gem_l1) / maxYear).toFixed(1)}%"></span></td></tr>`))}
+          <td class="barcell" aria-hidden="true"><span class="ybar" style="--w:${(100 * (y.wins + y.gem_l1) / maxYear).toFixed(1)}%"></span></td></tr>`))}
       </section>
       <section aria-labelledby="h-buyers"><h2 id="h-buyers">Top buyers</h2>
         ${d.buyers.length ? table(["Buyer", "Awards", "Share of the buyer's awards"], d.buyers.map((r) => `<tr>
@@ -90,7 +90,7 @@ async function buyer(org, source, unit) {
   const t = d.totals;
   document.title = `${org}: buyer record, OpenProcure`;
   view(`
-    <p class="kicker">Buyer record</p>
+    <p class="eyebrow">Buyer record</p>
     <h1 class="ptitle">${esc(org)}</h1>
     <p class="match">${[unit && esc(unit), source && esc(portal(source))].filter(Boolean).join(", ") || "All offices and portals with this buyer name"}.
       ${unit != null || source ? `<a href="${esc(buyerHref(org))}">All offices of ${esc(org)}</a>.` : ""} Awards only: GeM gives L1 offers, not awards.</p>
@@ -115,7 +115,7 @@ async function buyer(org, source, unit) {
 // ---- find a firm ---------------------------------------------------------------------------------------------------
 async function find(text, intro) {
   document.title = "Find a firm: OpenProcure";
-  view(`<p class="kicker">Bidder records</p>
+  view(`<p class="eyebrow">Bidder records</p>
     <h1 class="ptitle">Find a firm</h1>
     <p class="match">See the awards of a firm on all portals, its buyers, and warning signs to check. Records are matched by name.</p>
     <form class="search" role="search" id="find"><label for="fq" class="sr">Firm name</label>
