@@ -22,6 +22,8 @@ impeccable design skill.
 6. [The front end and the designs](#the-front-end-and-the-designs)
 7. [AI help](#ai-help)
 8. [Alerts: setup](#alerts-setup)
+7. [Bidders and warning signs](#bidders-and-warning-signs)
+8. [AI help](#ai-help)
 9. [Steps for a new collaborator](#steps-for-a-new-collaborator)
 10. [Rules](#rules)
 11. [Notes for the next agent](#notes-for-the-next-agent)
@@ -111,6 +113,11 @@ Files:
 | `etl/pages.sh` | Publishes the designs and a fresh sample to the `gh-pages` branch |
 | `sql/schema.sql` | Tables, indexes, extensions |
 | `tests/test_openprocure.py`, `tests/test_alerts.py` | Tests (some need the workspace database; CI skips those) |
+| `app/bidders.py` | Bidder and buyer records, warning signs |
+| `etl/bidders.py` | Builds the bidder, buyer and co-bidder tables; the name key |
+| `app/static/bidder.html`, `bidder.js` | The bidder and buyer record page (design A look) |
+| `tests/test_openprocure.py` | Tests (some need the workspace database; CI skips those) |
+| `tests/test_bidders.py` | Name keys and sign rules |
 | `PRODUCT.md` | Design brief for the impeccable skill |
 | `.impeccable/config.json` | Design-detector settings and the findings we keep on purpose, each with a reason |
 
@@ -196,11 +203,16 @@ All routes are GET unless marked.
 | `/api/tender/{source}/{tender_id}/documents/{n}` | One stored document (streamed from the store, at most 50 MB). 503 without the store key. |
 | `/api/tender/{source}/{tender_id}/documents/{n}/text` | Text preview of one stored PDF: `{name, pages, no_text, chars, text}`. 503 without the store key. |
 | POST `/api/tender/{source}/{tender_id}/read` | AI summary of the stored PDFs: `{summary, model, documents, no_text, trimmed}`. 503 without both keys. |
+| `/api/bidder?name=&page=` | One firm: totals, awards by year, top buyers, co-bidders, bid record, warning signs, its awards (20 a page) |
+| `/api/bidders?q=` | Firms whose name contains the words, most awards first (20) |
+| `/api/buyer?org=&source=&unit=` | One buyer (`source` and `unit` optional): totals, top winners and their share, offices, warning signs |
 | `/api/health` | `ok` |
 | POST `/api/auth/request`, `/api/auth/verify?token=`, POST `/api/auth/logout` | Sign-in by email link; the session cookie |
 | `/api/me`, DELETE `/api/me`, POST `/api/me/contacts`, DELETE `/api/me/contacts/{channel}` | The account and its channels |
 | `/api/alerts`, POST `/api/alerts`, PATCH and DELETE `/api/alerts/{id}`, POST `/api/alerts/{id}/test` | The alerts of the signed-in user |
 | POST `/api/unsubscribe?t=`, POST `/api/telegram/webhook` | The signed unsubscribe link; Telegram bot updates |
+
+`/api/tender` also gives `signs`: the warning signs of the tender (see [Bidders and warning signs](#bidders-and-warning-signs)).
 
 Search parameters: `q` (words or a tender ID), `status` (all, open, awarded, closed, cancelled), `state`, `source`,
 `category` (each can repeat), `min_value`, `max_value` (rupees), `published_from`, `published_to` (YYYY-MM-DD),
@@ -256,6 +268,25 @@ To add a design:
    ```
 
 The design skill is impeccable (`npx skills add pbakaus/impeccable`; `skills-lock.json` lists the installed skills).
+
+## Bidders and warning signs
+
+- `app/static/bidder.html` shows the record of a firm (`?name=`) or a buyer (`?org=`, with `source` and `unit` for one office), or finds a firm. The tender drawer of design A links the winner and the bidders to it.
+- `etl/bidders.py` fills the tables once a day (from `etl/sync.py`, after `refresh_words`); run it by hand with `python etl/bidders.py`:
+  - `op.winner_keys`: each winner name of `op.tenders` and its name key;
+  - `op.buyer_winner`: awards of one firm at one buyer. A buyer is (portal, organisation, first office of the chain);
+  - `op.bidders` and `op.buyers`: totals per firm and per buyer;
+  - `op.bid_names`: the bidder ids of `eprocure.bid_index` with their name keys;
+  - `op.cobids`: pairs of bidder ids that bid on the same tender at least 10 times on one portal (tenders with 2 to 20 bids). It is rebuilt only when the bid index changes (about 5 minutes).
+- **Name matching.** `name_key()` in `etl/bidders.py` drops case, spaces, punctuation, a leading "M/s" and trailing company forms (Pvt, Ltd, Limited, LLP). There is no PAN or GSTIN in the bid records, so one firm can have several keys, and two firms can share one. The pages say so.
+- **The signs** (rules in `app/bidders.py`, tests in `tests/test_bidders.py`). Each is an indicator with its numbers, never a finding:
+  - one bid: the award had one bid;
+  - far below the estimate: the award is more than 30% below the estimate (Department of Expenditure order of 9 Nov 2026);
+  - above the estimate: the award is more than 25% above the estimate;
+  - repeat winner: one firm won 40% or more of a buyer's awards (at least 10 awards);
+  - frequent co-bidders: two bidders of the tender bid together on 10 or more tenders.
+  - An award 10 times above or below the estimate gives no sign: it is most likely a unit error on the portal.
+  - GeM gives the L1 offer, so GeM rows count as "L1 offers", never as awards, and get no repeat-winner sign.
 
 ## AI help
 

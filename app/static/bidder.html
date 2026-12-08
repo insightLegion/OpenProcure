@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bidder and buyer records: OpenProcure</title>
+<meta name="description" content="The award record of a firm or a buyer on Indian government e-procurement portals, with warning signs to check.">
+<script>/* set the theme before the first paint, so the page does not flash */
+document.documentElement.dataset.theme = localStorage.getItem("op-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "night" : "paper");</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Mukta:wght@400;500;600;700;800&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="brand/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="brand/apple-touch-icon.png">
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="https://labs.s1d.me" aria-label="s1d labs">
+    <img class="for-paper" src="brand/wordmark-96.png" alt="s1d labs" width="85" height="24">
+    <img class="for-night" src="brand/wordmark-dark-96.png" alt="" width="85" height="24">
+  </a>
+  <a class="name" href="./">OpenProcure</a>
+  <nav class="nav" aria-label="Sections">
+    <a href="./">Search tenders</a>
+    <a href="bidder.html">Find a firm</a>
+  </nav>
+  <div class="mode" role="group" aria-label="Colour theme">
+    <button type="button" data-mode="paper">Paper</button><button type="button" data-mode="night">Night</button>
+  </div>
+</header>
+
+<main class="profile" id="view" aria-live="polite"></main>
+
+<footer class="foot">
+  <a class="logo" href="https://labs.s1d.me" aria-label="s1d labs">
+    <img class="for-paper" src="brand/wordmark-96.png" alt="s1d labs" width="85" height="24">
+    <img class="for-night" src="brand/wordmark-dark-96.png" alt="" width="85" height="24">
+  </a>
+  <p>OpenProcure is a project of S1D Labs. Data: public records of central and state e-procurement portals and GeM, collected by the S1D Labs scrape pool.
+    Records are matched by the firm's name on the portal. Check each tender on its portal before you act on it.</p>
+  <span></span>
+  <p class="credit">made by <a href="https://github.com/insightLegion">trideep</a></p>
+</footer>
+<script src="core.js"></script>
+<script src="bidder.js"></script>
+</body>
+</html>

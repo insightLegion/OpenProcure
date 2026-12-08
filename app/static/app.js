@@ -163,6 +163,25 @@ async function openDetail(src, id) {
       <p class="note">Portal links can expire. If it does not open, search the tender ID on ${esc(new URL(t.url).host)}.</p>` : ""}
     <p class="note">Last read from the portal ${esc(fmtDate(t.scraped_at, true))}.</p>`;
   loadDocs();
+  bidderBits(t);
+}
+
+// ---- bidder records and warning signs (bidder.html, app/bidders.py): links on the winner and bidder names, and the
+// tender's warning signs after the facts. All of this feature's code in app.js is in this block and the call above.
+function bidderBits(t) {
+  if (OP.static) return;
+  const link = (name) => `<a href="bidder.html?name=${encodeURIComponent(name)}">${esc(name)}</a>`;
+  for (const dt of $("#detail").querySelectorAll(".facts dt"))
+    if (/^(Winner|L1 seller)$/.test(dt.textContent) && t.winner) dt.nextElementSibling.innerHTML = link(t.winner);
+  $("#detail").querySelectorAll(".bids tbody tr").forEach((tr, i) => {
+    const b = t.bids_list[i]?.bidder;
+    if (b && b.length >= 3) tr.firstElementChild.innerHTML = link(b);
+  });
+  if (!t.signs?.length) return;
+  $("#detail .facts").insertAdjacentHTML("afterend", `<h3>Warning signs</h3>
+    <ul class="signs">${t.signs.map((s) => `<li class="sign"><b>${esc(s.title)}</b><span>${esc(s.text)}</span></li>`).join("")}</ul>
+    <p class="note">A warning sign is an indicator to check, not a finding of wrongdoing.
+      ${t.source === "gem" ? "" : `<a href="bidder.html?${new URLSearchParams({ org: t.org || "", source: t.source, unit: (t.dept || "").split(" / ")[0] })}">See the record of this buyer</a>`}</p>`);
 }
 // ---- tender documents and "Read the documents" (AI); API in app/documents.py. Keep this block together. -----------
 const docsUrl = (box, path) => new URL(`api/tender/${encodeURIComponent(box.dataset.src)}/${encodeURIComponent(box.dataset.id)}/${path}`, location).href;
