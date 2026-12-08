@@ -50,7 +50,9 @@ def build(hub, ws):
     ws.execute("CREATE TEMP TABLE IF NOT EXISTS wk (id text, name text, key text)")
     ws.execute("CREATE TEMP TABLE IF NOT EXISTS bk (id int, name text, key text)")
     ws.execute("TRUNCATE wk, bk")
-    _keys(ws, "wk", [(n, n) for (n,) in ws.execute("SELECT DISTINCT winner FROM op.tenders WHERE winner IS NOT NULL")])
+    # length <= 200: a longer "winner" is junk (several names pasted into one field) and cannot fit the btree PK.
+    _keys(ws, "wk", [(n, n) for (n,) in ws.execute(
+        "SELECT DISTINCT winner FROM op.tenders WHERE winner IS NOT NULL AND length(winner) <= 200")])
     _keys(ws, "bk", hub.execute("SELECT bidder_id, name FROM eprocure.bidders").fetchall())
     with ws.transaction():   # DELETE, not TRUNCATE: the API keeps reading the old rows until the commit
         ws.execute("DELETE FROM op.winner_keys")
@@ -60,7 +62,7 @@ def build(hub, ws):
         ws.execute("DELETE FROM op.buyer_winner")
         ws.execute("""
           INSERT INTO op.buyer_winner
-          SELECT t.source, coalesce(t.org, ''), split_part(coalesce(t.dept, ''), ' / ', 1), k.key, count(*),
+          SELECT t.source, left(coalesce(t.org, ''), 200), left(split_part(coalesce(t.dept, ''), ' / ', 1), 200), k.key, count(*),  -- cap: the (org, unit) btree index cannot hold an over-long buyer string
             sum(t.award_value), count(*) FILTER (WHERE t.bids = 1),
             count(*) FILTER (WHERE r >= %(lo_typo)s AND r < %(low)s), count(*) FILTER (WHERE r > %(high)s AND r <= %(typo)s),
             min(coalesce(t.awarded_on, t.published::date)), max(coalesce(t.awarded_on, t.published::date)),
