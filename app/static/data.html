@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenProcure open data: OCDS, bulk files and an MCP server</title>
+<meta name="description" content="Indian government tenders as open data: an open API, OCDS 1.1 releases, bulk files and a free MCP server. A project of S1D Labs.">
+<script>document.documentElement.dataset.theme = localStorage.getItem("op-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "night" : "paper");</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Mukta:wght@400;500;600;700;800&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="brand/favicon-32.png" sizes="32x32">
+<style>
+.doc { max-width: 1100px; margin: 0 auto; padding: 48px var(--gut) 24px; }
+.doc .big { max-width: 22ch; }
+.doc section { border-top: 1.5px solid var(--ink); padding: 26px 0 30px; }
+.doc h2 { font: 800 clamp(24px, 2.4vw, 32px)/1.15 var(--head); color: var(--navy); margin: 0 0 12px; }
+.doc h3 { font: 700 19px/1.3 var(--head); margin: 20px 0 8px; }
+.doc p, .doc li { max-width: 72ch; }
+.doc code, .doc pre { font: 400 14px/1.5 var(--type); background: var(--sheet); border: 1px solid var(--line); }
+.doc code { padding: 1px 5px; }
+.doc pre { padding: 12px 14px; overflow-x: auto; white-space: pre; }
+.doc pre code { border: 0; padding: 0; background: none; }
+.doc .scroll { overflow-x: auto; border: 1.5px solid var(--ink); background: var(--card); }
+.doc table { border-collapse: collapse; width: 100%; font-size: 15px; }
+.doc th, .doc td { text-align: left; vertical-align: top; padding: 8px 12px; border-top: 1px dashed var(--line); }
+.doc th { font: 400 13px/1.3 var(--type); color: var(--ink-2); border-top: 0; }
+.doc :is(td, th).n { text-align: right; white-space: nowrap; }
+.doc tr.yr td { border-top: 0; padding-top: 0; }
+.doc .years { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.doc .facts { display: flex; flex-wrap: wrap; gap: 8px 28px; font: 400 14px/1.4 var(--type); color: var(--ink-2); margin: 0 0 14px; padding: 0; list-style: none; }
+.doc .facts b { color: var(--ink); }
+</style>
+</head>
+<body class="home">
+<header class="top">
+  <a class="logo" href="https://labs.s1d.me" aria-label="s1d labs">
+    <img class="for-paper" src="brand/wordmark-96.png" alt="s1d labs" width="85" height="24">
+    <img class="for-night" src="brand/wordmark-dark-96.png" alt="" width="85" height="24">
+  </a>
+  <a class="name" href="./">OpenProcure</a>
+  <nav class="nav" aria-label="Sections">
+    <a href="./">Search</a>
+    <a href="api/docs">API</a>
+  </nav>
+  <div class="mode" role="group" aria-label="Colour theme">
+    <button type="button" data-mode="paper">Paper</button><button type="button" data-mode="night">Night</button>
+  </div>
+</header>
+
+<main class="doc">
+  <p class="kicker">Open data · OpenProcure by s1d labs</p>
+  <h1 class="big">Indian government tenders as open data.</h1>
+  <p class="lede">All the tenders in OpenProcure are free to use: an open API, the Open Contracting Data Standard (OCDS),
+    bulk files and an MCP server for AI assistants. No key and no sign-up.</p>
+
+  <section aria-labelledby="h-api">
+    <h2 id="h-api">The open API</h2>
+    <p>The API gives JSON. The full reference with a test form is at <a href="api/docs">/api/docs</a>.
+      On the S1D Labs box the address is <code>http://localhost:8000</code> (use port forwarding).</p>
+    <div class="scroll"><table>
+      <thead><tr><th scope="col">Route</th><th scope="col">Gives</th></tr></thead>
+      <tbody>
+        <tr><td><code>/<wbr>api/<wbr>search?<wbr>q=road&amp;<wbr>status=open</code></td><td>A page of tenders. Filters: status, state, source, category, value, dates, buyer, winner. <code>format=atom</code> gives a feed.</td></tr>
+        <tr><td><code>/<wbr>api/<wbr>tender/<wbr>{source}/<wbr>{tender_id}</code></td><td>One tender with its bids.</td></tr>
+        <tr><td><code>/<wbr>api/<wbr>meta</code></td><td>The portals, with counts.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section aria-labelledby="h-ocds">
+    <h2 id="h-ocds">OCDS 1.1 releases</h2>
+    <p>The <a href="https://standard.open-contracting.org/1.1/">Open Contracting Data Standard</a> is the common format
+      for public contracts. Each tender is one release: the buyer, the tender, the tenderers, the award and the supplier.
+      Values are in Indian rupees (INR). The document link goes to the tender on its portal.</p>
+    <div class="scroll"><table>
+      <thead><tr><th scope="col">Route</th><th scope="col">Gives</th></tr></thead>
+      <tbody>
+        <tr><td><code>/<wbr>api/<wbr>ocds/<wbr>release/<wbr>{source}/<wbr>{tender_id}</code></td><td>A release package with one release. It includes the tenderers from the bid list.</td></tr>
+        <tr><td><code>/<wbr>api/<wbr>ocds/<wbr>search?<wbr>q=bridge&amp;<wbr>status=awarded</code></td><td>A release package of one page of a search. It takes the same parameters as <code>/api/search</code>.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">The ocid prefix <code>ocds-openprocure-</code> is a placeholder. The Open Contracting Partnership
+      did not register it yet.</p>
+  </section>
+
+  <section aria-labelledby="h-bulk">
+    <h2 id="h-bulk">Bulk files</h2>
+    <p>One file for each portal and year of publication. Each line is one OCDS release (JSON Lines, gzip).
+      Each file has a SHA-256 sum in <span id="index-link">index.json</span>.</p>
+    <ul class="facts" id="bulk-facts"></ul>
+    <div class="scroll"><table>
+      <thead><tr><th scope="col">Portal and files by year</th><th scope="col" class="n">Releases</th><th scope="col" class="n">Size</th></tr></thead>
+      <tbody id="bulk"><tr><td colspan="3">The list of files is not available on this server.</td></tr></tbody>
+    </table></div>
+    <p class="note" id="bulk-expire"></p>
+  </section>
+
+  <section aria-labelledby="h-mcp">
+    <h2 id="h-mcp">MCP server for AI assistants</h2>
+    <p>The Model Context Protocol (MCP) lets an AI assistant search tenders. The server is free and needs no key.
+      It uses streamable HTTP at <code>/mcp</code>.</p>
+    <h3>Add it to Claude Code</h3>
+    <pre><code>claude mcp add --transport http openprocure http://localhost:8000/mcp</code></pre>
+    <h3>Tools</h3>
+    <div class="scroll"><table>
+      <thead><tr><th scope="col">Tool</th><th scope="col">Does</th></tr></thead>
+      <tbody>
+        <tr><td><code>search_tenders</code></td><td>Searches tenders with words and filters. Gives up to 20 short rows.</td></tr>
+        <tr><td><code>get_tender</code></td><td>Gives one tender with its bids.</td></tr>
+        <tr><td><code>get_bidder</code></td><td>Gives the awards of a firm, by the winner name on the portal.</td></tr>
+        <tr><td><code>ocds_release</code></td><td>Gives one tender as an OCDS release.</td></tr>
+        <tr><td><code>list_sources</code></td><td>Gives the portals with counts.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section aria-labelledby="h-terms">
+    <h2 id="h-terms">Licence and care</h2>
+    <ul>
+      <li>The data is as the portals publish it. OpenProcure copies it from public portal pages and changes only the format.</li>
+      <li>Winner and bidder names are as the portals publish them. One firm can have several names, and two firms can have the same name.</li>
+      <li>An award value is the contract value, not money spent. On GeM the value is the L1 (lowest) offer.</li>
+      <li>Some portal dates are not possible. The import makes these dates empty.</li>
+      <li>Check each tender on its portal before you act on it.</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="foot">
+  <a class="logo" href="https://labs.s1d.me" aria-label="s1d labs">
+    <img class="for-paper" src="brand/wordmark-96.png" alt="s1d labs" width="85" height="24">
+    <img class="for-night" src="brand/wordmark-dark-96.png" alt="" width="85" height="24">
+  </a>
+  <p>OpenProcure is a project of S1D Labs. Data: public records of central and state e-procurement portals and GeM, collected by the S1D Labs scrape pool.
+    Check each tender on its portal before you act on it.</p>
+  <p class="credit">made by <a href="https://github.com/insightLegion">trideep</a></p>
+</footer>
+<script>
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const mb = (b) => b >= 1e9 ? (b / 1e9).toFixed(2) + " GB" : (b / 1e6).toFixed(1) + " MB";
+const day = (s) => new Date(s).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+function paintMode() {
+  for (const b of document.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", b.dataset.mode === document.documentElement.dataset.theme);
+}
+document.querySelector(".mode").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-mode]"); if (!b) return;
+  document.documentElement.dataset.theme = b.dataset.mode; localStorage.setItem("op-theme", b.dataset.mode); paintMode();
+});
+paintMode();
+
+// The index with download links: inline in the published copy, else data/ocds-bulk.json (etl/ocds_export.py writes it).
+(async () => {
+  const inline = document.getElementById("bulk-data");
+  const ix = inline ? JSON.parse(inline.textContent) : await fetch("data/ocds-bulk.json").then((r) => r.ok ? r.json() : null).catch(() => null);
+  if (!ix) return;
+  const by = new Map();
+  for (const f of ix.files) (by.get(f.source) || by.set(f.source, []).get(f.source)).push(f);
+  const sum = (fs, k) => fs.reduce((n, f) => n + f[k], 0);
+  document.getElementById("bulk").innerHTML = [...by].sort((a, b) => sum(b[1], "releases") - sum(a[1], "releases")).map(([s, fs]) =>
+    `<tr><td><code>${esc(s)}</code></td><td class="n">${sum(fs, "releases").toLocaleString("en-IN")}</td><td class="n">${mb(sum(fs, "bytes"))}</td></tr>
+     <tr class="yr"><td colspan="3"><span class="years">${fs.map((f) => `<a href="${esc(f.url)}" title="${esc(f.releases.toLocaleString("en-IN"))} releases, ${mb(f.bytes)}, sha256 ${esc(f.sha256)}">${esc(f.year)}</a>`).join("")}</span></td></tr>`).join("");
+  document.getElementById("bulk-facts").innerHTML = `<li>Made <b>${day(ix.generated_at)}</b></li><li><b>${ix.releases.toLocaleString("en-IN")}</b> releases</li>` +
+    `<li><b>${ix.files.length}</b> files</li><li><b>${mb(ix.bytes)}</b> in all</li>`;
+  document.getElementById("index-link").innerHTML = `<a href="${esc(ix.index_url)}">index.json</a>`;
+  document.getElementById("bulk-expire").textContent = `The download links stop working on ${day(ix.links_expire)}. For new links, run etl/ocds_export.py --links-only.`;
+})();
+</script>
+</body>
+</html>

@@ -5,3 +5,5 @@ psycopg_pool>=3.2
 pytest>=8
 httpx>=0.27
 pypdf>=5
+mcp>=2.3
+jsonschema>=4
