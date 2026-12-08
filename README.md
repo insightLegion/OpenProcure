@@ -21,11 +21,12 @@ impeccable design skill.
 5. [The API](#the-api)
 6. [The front end and the designs](#the-front-end-and-the-designs)
 7. [AI help](#ai-help)
-8. [Steps for a new collaborator](#steps-for-a-new-collaborator)
-9. [Rules](#rules)
-10. [Notes for the next agent](#notes-for-the-next-agent)
-11. [Read the data with care](#read-the-data-with-care)
-12. [Credits](#credits)
+8. [Alerts: setup](#alerts-setup)
+9. [Steps for a new collaborator](#steps-for-a-new-collaborator)
+10. [Rules](#rules)
+11. [Notes for the next agent](#notes-for-the-next-agent)
+12. [Read the data with care](#read-the-data-with-care)
+13. [Credits](#credits)
 
 ## Status
 
@@ -54,6 +55,7 @@ Done:
 - Tender page: every bid, the result of each bid, and each bidder's record on all portals.
 - Atom feed: every search has a feed.
 - AI help: `/api/analyze` and `/api/ask` (see [AI help](#ai-help)). The code is done and tested without a key. A live answer is not tested yet: the server has no key.
+- Search alerts, structure only: sign-in by email link, alerts by email, WhatsApp or Telegram, a digest after each sync. Nothing is sent yet (see [Alerts: setup](#alerts-setup)).
 - Seventeen test designs (A to Q) over one shared data layer, on GitHub Pages. The design switcher slides sideways on a phone and has Prev and Next links.
 - Tests: 22, with pytest. GitHub Actions CI runs them on each push.
 
@@ -95,10 +97,14 @@ Files:
 | `app/static/<letter>/` | Designs B to Q |
 | `app/static/brand/` | S1D Labs logos and icons |
 | `etl/sync.py` | Full build and the 15-minute sync |
+| `app/alerts.py` | Search alerts: sign-in, sessions, alerts, channels, unsubscribe |
+| `app/senders.py` | Alert channels: email (Brevo, Resend), WhatsApp, Telegram; dry-run by default |
+| `app/static/account.html`, `account.js` | The account page of design A: sign-in, alerts, channels |
+| `etl/alerts.py` | The alert digest, run after each sync |
 | `etl/sample.py` | Writes `data/sample.json` for GitHub Pages |
 | `etl/pages.sh` | Publishes the designs and a fresh sample to the `gh-pages` branch |
 | `sql/schema.sql` | Tables, indexes, extensions |
-| `tests/test_openprocure.py` | Tests (some need the workspace database; CI skips those) |
+| `tests/test_openprocure.py`, `tests/test_alerts.py` | Tests (some need the workspace database; CI skips those) |
 | `PRODUCT.md` | Design brief for the impeccable skill |
 | `.impeccable/config.json` | Design-detector settings and the findings we keep on purpose, each with a reason |
 
@@ -180,6 +186,10 @@ All routes are GET unless marked.
 | `/api/ask?text=` | A question in words turned into search parameters: `{params, explain}`. 503 without a key. |
 | POST `/api/analyze` | A short summary of a search result: `{text, model}`. 503 without a key. |
 | `/api/health` | `ok` |
+| POST `/api/auth/request`, `/api/auth/verify?token=`, POST `/api/auth/logout` | Sign-in by email link; the session cookie |
+| `/api/me`, DELETE `/api/me`, POST `/api/me/contacts`, DELETE `/api/me/contacts/{channel}` | The account and its channels |
+| `/api/alerts`, POST `/api/alerts`, PATCH and DELETE `/api/alerts/{id}`, POST `/api/alerts/{id}/test` | The alerts of the signed-in user |
+| POST `/api/unsubscribe?t=`, POST `/api/telegram/webhook` | The signed unsubscribe link; Telegram bot updates |
 
 Search parameters: `q` (words or a tender ID), `status` (all, open, awarded, closed, cancelled), `state`, `source`,
 `category` (each can repeat), `min_value`, `max_value` (rupees), `published_from`, `published_to` (YYYY-MM-DD),
@@ -247,6 +257,135 @@ The design skill is impeccable (`npx skills add pbakaus/impeccable`; `skills-loc
 - Without a key, both routes answer 503, `meta.ai` is false, and the designs work without AI.
 - Free models can keep prompts for training. The prompts hold only public tender records.
 
+## Alerts: setup
+
+Status on 8 Dec 2026: the structure for search alerts is complete. **Nothing is sent.** The senders run in dry-run
+mode. They write each message to a log on the box. The owner makes the provider accounts later.
+
+### How alerts work
+
+1. A user signs in with a link by email. There is no password. The link works one time, for 15 minutes.
+2. In design A, the "Alert me" button (next to the feed link) opens `account.html` with the current search.
+3. The user gives the alert a name, a channel (email, WhatsApp or Telegram) and a frequency (each update, daily or weekly).
+4. After each sync, `etl/sync.py` calls `run()` in `etl/alerts.py`. For each alert that is due, it runs the search for
+   tenders that the scrapers read after the last message.
+5. The message has a subject, up to 10 tenders, a link to the full search on design A, and a one-click unsubscribe link.
+6. `app/senders.py` gives the message to the channel. In dry-run, it writes the message to
+   `~/.local/state/openprocure/alerts-outbox.log` (mode 600). `op.alert_deliveries` records each message.
+
+To run one pass by hand: `~/.venvs/openprocure/bin/python etl/alerts.py`.
+
+Data that we keep (the minimum):
+
+- `op.users`: the email address, the date of the first sign-in. Rows that never sign in are deleted after one day.
+- `op.auth_tokens`: SHA-256 hashes of sign-in links and session cookies. The database never holds a token in clear.
+- `op.alert_contacts`: a WhatsApp number (with the time of the user's agreement) or a Telegram chat id, only when the user adds that channel.
+- `op.alerts`, `op.alert_deliveries`: the saved searches and the record of messages.
+- "Delete my account" on `account.html` deletes all of these rows for the user.
+
+Security:
+
+- The session cookie is HttpOnly, Secure and SameSite=Lax. It is valid for 30 days.
+- Each POST, PATCH and DELETE from a signed-in user must have the header `X-Requested-With: OpenProcure`. A form on another site cannot send it.
+- Sign-in requests are limited to 5 for each email address and 20 for each IP address in one hour.
+- The sign-in link has the token after `#`. The browser does not send that part to the server, so the token is not in access logs. Mail scanners that do not run JavaScript cannot use the link.
+- Unsubscribe links are signed (HMAC-SHA256 with `ALERTS_SECRET`) and need no sign-in.
+- In dry-run, the log holds the full messages, with sign-in links. With real sending, the log holds only the channel and the provider's message id.
+
+### Settings: `~/.config/openprocure/alerts.env`
+
+Put one `NAME=value` on each line. Folder mode 700, file mode 600. The server reads the file at each call, so a
+change needs no restart. Never put a key in the repository, a commit, an issue or a chat.
+
+| Name | Use |
+|---|---|
+| `ALERTS_DRY_RUN` | `1` (the default when it is not set): write messages to the log only. `0`: send. |
+| `ALERTS_SECRET` | Signs unsubscribe and Telegram links. The server makes it at first use. Do not change it: old links stop working. |
+| `ALERTS_BASE_URL` | The public address of the site, for example `https://openprocure.example.in/`. Necessary for real sending. |
+| `ALERTS_FROM` | The sender address of email, for example `alerts@openprocure.example.in` |
+| `ALERTS_DEV` | `1`: the sign-in answer also contains the link. Only on a test server, never on a public host. |
+| `BREVO_API_KEY` or `RESEND_API_KEY` | Email. When both are set, the server uses Brevo. |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE` | WhatsApp (template name; default `tender_alert`) |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` | Telegram |
+
+A channel with no key only writes to the log, also when `ALERTS_DRY_RUN=0`.
+
+### Email: Brevo or Resend
+
+The box cannot send mail through SMTP: ports 25, 465 and 587 are closed. Both providers take mail through an HTTPS API.
+Use one of them.
+
+**Brevo** (pages read on 8 Dec 2026):
+
+- Free plan: up to 300 emails per day, after Brevo approves the account. Paid: Starter, from $9 per month for 5,000 emails per month. Source: https://www.brevo.com/pricing/
+- The API: `POST https://api.brevo.com/v3/smtp/email` with the header `api-key`. The answer has `messageId`. Source: https://developers.brevo.com/reference/sendtransacemail
+- Verification: the sender must be "registered and verified". Authenticate the domain: a Brevo code (TXT), DKIM (TXT or two CNAME records) and DMARC. Source: https://developers.brevo.com/docs/send-a-transactional-email. The help page about the DNS records refused automatic reading: copy the exact records from the Brevo dashboard.
+- Steps:
+  1. Make an account at brevo.com.
+  2. Add the domain in "Senders, Domains and IPs". Put its DNS records at the DNS host of the domain. Wait for "Authenticated".
+  3. Make an API key in "SMTP and API".
+  4. Put `BREVO_API_KEY=...` and `ALERTS_FROM=alerts@<the domain>` in `alerts.env`.
+
+**Resend** (pages read on 8 Dec 2026):
+
+- Free plan: 3,000 emails per month, at most 100 per day, up to 3 domains. Paid: Pro, $20 per month for 50,000 emails, with no daily limit. Source: https://resend.com/pricing
+- The API: `POST https://api.resend.com/emails` with `Authorization: Bearer re_...`. The answer has `id`. Source: https://resend.com/docs/api-reference/emails/send-email
+- DNS records: an MX record and an SPF TXT record on the host `send` (for bounces), and a DKIM TXT record on `resend._domainkey`. Copy the exact values from the dashboard. Add DMARC after the domain is verified. Sources: https://resend.com/docs/knowledge-base/cloudflare, https://resend.com/docs/dashboard/domains/introduction
+- Steps: make an account, add and verify the domain, make an API key with sending access, and put `RESEND_API_KEY=...` and `ALERTS_FROM=...` in `alerts.env`.
+
+For both: add a DMARC record (`_dmarc` TXT; start with `p=none`). Gmail and Yahoo ask bulk senders for SPF, DKIM and
+DMARC. Each alert email has the `List-Unsubscribe` and `List-Unsubscribe-Post` headers (one-click unsubscribe).
+
+### WhatsApp: Meta WhatsApp Cloud API
+
+Pages read on 8 Dec 2026.
+
+- Cost: Meta charges for each delivered template message, by category and country. India list rates from 1 Oct 2026: utility ₹0.115, authentication ₹0.115, marketing ₹0.8631. Source: https://developers.facebook.com/docs/whatsapp/pricing/ (the rate card file is linked from that page).
+  - Alerts are utility messages. When Meta reviews a template, it can put it in the marketing category.
+  - Two Meta pages do not agree about utility messages inside a 24-hour customer service window (free or charged). Read the pricing page again before launch.
+- Limits: an unverified business can send to 250 people in 24 hours. Business verification (or 2,000 delivered template messages in 30 days) raises the limit to 2,000, then 10,000 and 100,000. Source: https://developers.facebook.com/docs/whatsapp/messaging-limits
+- Opt-in: the user must agree to get messages from the business. `account.html` asks for this agreement, and `op.alert_contacts.opted_in_at` records the time. Source: https://developers.facebook.com/docs/whatsapp/overview/getting-opt-in
+- Steps:
+  1. Make a Meta developer account and a Meta Business portfolio. Do the business verification (documents of the organisation).
+  2. Make an app of type Business and add the WhatsApp product. Add a phone number that is not on the WhatsApp app. Meta reviews the display name.
+  3. Make a system user in Business Settings, and a permanent access token with `whatsapp_business_messaging`. Source: https://developers.facebook.com/docs/whatsapp/cloud-api/get-started
+  4. Make a message template: name `tender_alert`, category Utility, language English (`en`), body with three variables:
+     `{{1}}: {{2}} new or updated tenders match your alert. See them: {{3}}`.
+     Meta reviews it in up to 24 hours. Source: https://developers.facebook.com/docs/whatsapp/business-management-api/message-templates
+  5. Put `WHATSAPP_TOKEN=...` and `WHATSAPP_PHONE_NUMBER_ID=...` in `alerts.env`. Add `WHATSAPP_TEMPLATE=...` if the name is not `tender_alert`.
+- The code calls `POST https://graph.facebook.com/v27.0/<phone number id>/messages`. v27.0 is the version of 4 Nov 2026. Change `GRAPH` in `app/senders.py` when Meta retires it.
+- Not built: a webhook for replies such as "STOP". A user stops alerts on the account page or with the unsubscribe link.
+
+### Telegram: Bot API
+
+Pages read on 8 Dec 2026.
+
+- Cost: free. Limits: about 1 message per second to one chat, and about 30 messages per second in all. A message has at most 4,096 characters. Sources: https://core.telegram.org/bots/faq, https://core.telegram.org/bots/api
+- Steps:
+  1. In Telegram, open @BotFather and send `/newbot`. Give a name and a user name that ends in `bot`. BotFather gives the token. Source: https://core.telegram.org/bots/features
+  2. Put `TELEGRAM_BOT_TOKEN=...`, `TELEGRAM_BOT_USERNAME=<the user name, without @>` and `TELEGRAM_WEBHOOK_SECRET=<random letters, digits, _ and ->` in `alerts.env`.
+  3. When the site has a public HTTPS address, give Telegram the webhook address (one time):
+     `curl -s "https://api.telegram.org/bot<token>/setWebhook" -d url=<ALERTS_BASE_URL>api/telegram/webhook -d secret_token=<TELEGRAM_WEBHOOK_SECRET>`
+- How a user connects: `account.html` shows a link `t.me/<bot>?start=<signed code>`. The user presses Start. Telegram sends `/start <code>` to `/api/telegram/webhook`. The route checks the secret header and the code, and keeps the chat id. The code works for one day.
+
+### Switch off dry-run
+
+1. Do the steps of one channel or more. Set `ALERTS_BASE_URL` and `ALERTS_FROM`.
+2. Remove `ALERTS_DEV`, or set it to `0`.
+3. Look at one message first: sign in, make an alert, and press "Show a sample" on the account page. This never sends.
+4. Set `ALERTS_DRY_RUN=0`. The next sync sends the due alerts. Look in `op.alert_deliveries` for `sent` and `error` rows.
+5. To stop all sending at once, set `ALERTS_DRY_RUN=1` again.
+
+### Left for production
+
+- **HTTPS on the public host.** The session cookie is Secure, and Telegram webhooks need HTTPS.
+- **A domain for mail**, with SPF, DKIM and DMARC records.
+- **A privacy note page**: what we keep, why, for how long, and how to delete it (Digital Personal Data Protection Act, 2023).
+- **Rate limits** are in the memory of one process and use the client address. Behind a proxy, read the `X-Forwarded-For` of the proxy, and keep the counts in Postgres or Redis.
+- **Bounces and complaints**: the email providers can call a webhook. It is not built. Turn off an alert when its address bounces.
+- **The time window** is by `scraped_at`. A record that reaches `op.tenders` after a newer one was sent is missed. A `synced_at` column, set by the sync, fixes this.
+- **Connections**: the alert routes have one more (write) connection. The web server can now hold 8 (3 + 2 + 2 + 1) and the sync 2, so no connection of the 10 is spare.
+
 ## Steps for a new collaborator
 
 1. Get an S1D Labs box. Sign in to GitHub on it: `github-login`.
@@ -268,7 +407,7 @@ The design skill is impeccable (`npx skills add pbakaus/impeccable`; `skills-loc
 - **No secrets in the repository.** The repository is public. Passwords come from `~/.pgpass`, and the AI key from `~/.config/openprocure/ai.env`.
 - **No records in the repository.** Only code. The Pages sample is the one exception, and it is published with `pages.sh` to `gh-pages` only.
 - **No names of private persons in public places.** The Pages sample and the AI prompts have no winner names.
-- **Ten database connections in all.** The role may hold only 10 Postgres connections. The web server uses 7 (pools 3 + 2 + 2), and the sync uses 2. Stop `op-web` before a full build or any other big job.
+- **Ten database connections in all.** The role may hold only 10 Postgres connections. The web server uses 8 (pools 3 + 2 + 2, and 1 write connection for alerts), and the sync uses 2. Stop `op-web` before a full build or any other big job.
 - **Read-only on shared data.** `scrape_hub` and `gem` are read-only. Write only to your workspace database.
 - **Scrapers.** Use third-party sites passively: no captcha, login or OTP bypass. Do not start GePNIC scrapers without the data owner.
 - **Git.**

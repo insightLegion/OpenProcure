@@ -278,3 +278,12 @@ $("#ticker").addEventListener("click", (e) => { const li = e.target.closest("li"
 loadRegister();
 
 addEventListener("scroll", () => $(".top").classList.toggle("scrolled", scrollY > 8), { passive: true });
+
+// ---- alerts: "Alert me" next to the feed link (API app/alerts.py, page account.html). Hidden with the feed link in
+// static mode (style.css). It reads the search from the feed link, which run() keeps in the API's own form.
+$("#feed").insertAdjacentHTML("afterend", `<button type="button" id="alertme" class="alertme">Alert me</button>`);
+$("#alertme").onclick = () => {
+  const p = new URL($("#feed").href).searchParams;
+  for (const k of ["size", "format"]) p.delete(k);
+  location.href = `account.html?${new URLSearchParams({ new: p, name: readUrl().q || "My search" })}`;
+};

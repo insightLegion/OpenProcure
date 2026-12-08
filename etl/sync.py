@@ -10,6 +10,7 @@ Env: HUB_DSN (default dbname=scrape_hub), DATABASE_URL (default dbname=ws_tridee
 import argparse
 import os
 import pathlib
+import sys
 import time
 
 import psycopg
@@ -19,6 +20,7 @@ HUB = os.environ.get("HUB_DSN", "host=127.0.0.1 dbname=scrape_hub")
 GEM = os.environ.get("GEM_DSN", "host=127.0.0.1 dbname=gem")
 WS = os.environ.get("DATABASE_URL", "host=127.0.0.1 dbname=ws_trideep")
 SCHEMA = pathlib.Path(__file__).resolve().parent.parent / "sql" / "schema.sql"
+sys.path.insert(0, str(SCHEMA.parent.parent))   # for etl.alerts, which uses app/
 
 # hub project -> (label, state). "Central" = Union ministries and central PSUs.
 PORTALS = {
@@ -267,6 +269,16 @@ def refresh_words(ws):
                       WHERE ndoc >= 3 AND length(word) BETWEEN 3 AND 30 AND word !~ '[0-9_]'""")
 
 
+def send_alerts(ws):
+    """Search alerts after each sync (etl/alerts.py; dry-run unless alerts.env says otherwise). An alert error never
+    stops the sync."""
+    try:
+        from etl import alerts
+        print(f"alerts: {alerts.run(ws)} checked", flush=True)
+    except Exception as e:
+        print(f"alerts failed: {type(e).__name__}: {e}", flush=True)
+
+
 def prepare(ws, with_indexes):
     ddl = SCHEMA.read_text()
     ws.execute(ddl if with_indexes else ddl.split("-- indexes")[0])
@@ -313,6 +325,7 @@ def main():
             refresh_sources(ws, full=daily)
             if daily:
                 refresh_words(ws)
+            send_alerts(ws)
             if not a.loop:
                 return
             time.sleep(a.loop)

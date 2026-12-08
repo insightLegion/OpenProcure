@@ -275,3 +275,36 @@ mark { color: inherit; background: linear-gradient(var(--hl-saff), var(--hl-saff
 .designs { font: 400 12px/1 var(--type); align-self: end; display: flex; gap: 6px; align-items: center; }
 .designs a { padding: 4px 7px; border: 1.5px solid var(--line); text-decoration: none; }
 .designs a[aria-current] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+/* ---- alerts: the "Alert me" button (app.js) and the account page (account.html) ---- */
+.alertme { font: 700 13px/1 var(--type); padding: 6px 10px; border: 1.5px solid var(--ink); background: transparent; color: var(--ink); cursor: pointer; white-space: nowrap; }
+.alertme:hover { background: var(--hl-saff); }
+#feed[hidden] + .alertme { display: none; }
+.acct { max-width: 880px; margin: 0 auto; padding: 48px var(--gut) 24px; }
+.acct .big { max-width: 20ch; }
+.acct h2 { font: 800 26px/1.15 var(--head); color: var(--navy); margin: 40px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--ink); }
+.acct .card h2 { margin-top: 0; }
+.notice { padding: 10px 14px; border-left: 3px solid var(--green); background: var(--card); max-width: 70ch; }
+.notice.bad { border-left-color: var(--red); }
+.who { font-size: 17px; }
+.inline { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
+.inline .field { flex: 1 1 260px; margin-bottom: 0; }
+.alerts { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.card { background: var(--card); border: 1.5px solid var(--ink); padding: 18px 20px; }
+.pick { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: center; }
+.pick .field { flex: 1 1 220px; }
+.query { font: 400 14px/1.5 var(--type); color: var(--ink-2); margin: 0 0 14px; overflow-wrap: anywhere; }
+.agree { display: flex; gap: 8px; align-items: center; font-size: 15px; margin: 4px 0 14px; }
+.agree input { width: 18px; height: 18px; accent-color: var(--ink); }
+.acct .actions { flex-wrap: wrap; }
+.sample-msg { white-space: pre-wrap; overflow-wrap: anywhere; font: 400 13px/1.5 var(--type); background: var(--sheet); border: 1px solid var(--line); padding: 12px; margin: 14px 0 0; max-height: 420px; overflow-y: auto; }
+.channels { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 14px 18px; margin: 0; }
+.channels dt { font: 700 17px/1.6 var(--head); }
+.channels dd { margin: 0; overflow-wrap: anywhere; }
+.nav a[aria-current] { background-size: 100% 2px; }
+@media (max-width: 860px) {
+  .alertme { order: 3; }
+  .acct { padding-top: 28px; }
+  .channels { grid-template-columns: 1fr; gap: 4px; }
+  .channels dd { margin-bottom: 12px; }
+}
