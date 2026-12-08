@@ -68,21 +68,32 @@ def export_source(conn, source: str, out: pathlib.Path) -> list[dict]:
     return entries
 
 
-def presign(key: str) -> str:
-    # The read key of ~/.config/s1d/b2.env signs the link; a link opens only its one file.
+# boto3 of the system Python (python3-boto3 on the box) signs all links in one process; the venv does not need it.
+PRESIGN = """import os, sys, boto3
+s3 = boto3.client("s3", endpoint_url=os.environ["B2_ENDPOINT"], region_name=os.environ["B2_REGION"])
+for key in sys.stdin.read().split():
+    print(s3.generate_presigned_url("get_object", Params={"Bucket": os.environ["B2_BUCKET"], "Key": key}, ExpiresIn=%d))
+""" % EXPIRES
+
+
+def presign(keys: list[str]) -> list[str]:
+    """Presigned GET links. The read key of ~/.config/s1d/b2.env signs them; a link opens only its one file."""
     env = dict(os.environ)
     for line in sh("mybucket", "env").splitlines():
         k, _, v = line.removeprefix("export ").partition("=")
         env[k] = v.strip("'\"")
-    return subprocess.run(["aws", "s3", "presign", f"s3://{env['B2_BUCKET']}/{key}", "--expires-in", str(EXPIRES)],
-                          check=True, capture_output=True, text=True, env=env).stdout.strip()
+    out = subprocess.run(["/usr/bin/python3", "-c", PRESIGN], input="\n".join(keys), check=True, capture_output=True,
+                         text=True, env=env).stdout.split()
+    assert len(out) == len(keys)
+    return out
 
 
 def write_links(index: dict) -> None:
     """index + a presigned link for each file -> app/static/data/ocds-bulk.json (git ignores app/static/data)."""
     expires = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=EXPIRES)).isoformat(timespec="seconds")
-    links = dict(index, links_expire=expires, index_url=presign(f"{BUCKET_PREFIX}/index.json"))
-    links["files"] = [dict(f, url=presign(f"{BUCKET_PREFIX}/{f['path']}")) for f in index["files"]]
+    urls = presign([f"{BUCKET_PREFIX}/index.json"] + [f"{BUCKET_PREFIX}/{f['path']}" for f in index["files"]])
+    links = dict(index, links_expire=expires, index_url=urls[0])
+    links["files"] = [dict(f, url=u) for f, u in zip(index["files"], urls[1:])]
     LINKS.parent.mkdir(parents=True, exist_ok=True)
     LINKS.write_text(json.dumps(links, indent=1))
     print(f"links: {LINKS} (expire {expires})")
