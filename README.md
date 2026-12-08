@@ -20,12 +20,13 @@ impeccable design skill.
 4. [Hosting](#hosting)
 5. [The API](#the-api)
 6. [The front end and the designs](#the-front-end-and-the-designs)
-7. [AI help](#ai-help)
-8. [Steps for a new collaborator](#steps-for-a-new-collaborator)
-9. [Rules](#rules)
-10. [Notes for the next agent](#notes-for-the-next-agent)
-11. [Read the data with care](#read-the-data-with-care)
-12. [Credits](#credits)
+7. [Bidders and warning signs](#bidders-and-warning-signs)
+8. [AI help](#ai-help)
+9. [Steps for a new collaborator](#steps-for-a-new-collaborator)
+10. [Rules](#rules)
+11. [Notes for the next agent](#notes-for-the-next-agent)
+12. [Read the data with care](#read-the-data-with-care)
+13. [Credits](#credits)
 
 ## Status
 
@@ -98,7 +99,11 @@ Files:
 | `etl/sample.py` | Writes `data/sample.json` for GitHub Pages |
 | `etl/pages.sh` | Publishes the designs and a fresh sample to the `gh-pages` branch |
 | `sql/schema.sql` | Tables, indexes, extensions |
+| `app/bidders.py` | Bidder and buyer records, warning signs |
+| `etl/bidders.py` | Builds the bidder, buyer and co-bidder tables; the name key |
+| `app/static/bidder.html`, `bidder.js` | The bidder and buyer record page (design A look) |
 | `tests/test_openprocure.py` | Tests (some need the workspace database; CI skips those) |
+| `tests/test_bidders.py` | Name keys and sign rules |
 | `PRODUCT.md` | Design brief for the impeccable skill |
 | `.impeccable/config.json` | Design-detector settings and the findings we keep on purpose, each with a reason |
 
@@ -179,7 +184,12 @@ All routes are GET unless marked.
 | `/api/meta` | Portals with counts, categories, total, open now, last sync, `ai` (true when the server has a key) |
 | `/api/ask?text=` | A question in words turned into search parameters: `{params, explain}`. 503 without a key. |
 | POST `/api/analyze` | A short summary of a search result: `{text, model}`. 503 without a key. |
+| `/api/bidder?name=&page=` | One firm: totals, awards by year, top buyers, co-bidders, bid record, warning signs, its awards (20 a page) |
+| `/api/bidders?q=` | Firms whose name contains the words, most awards first (20) |
+| `/api/buyer?org=&source=&unit=` | One buyer (`source` and `unit` optional): totals, top winners and their share, offices, warning signs |
 | `/api/health` | `ok` |
+
+`/api/tender` also gives `signs`: the warning signs of the tender (see [Bidders and warning signs](#bidders-and-warning-signs)).
 
 Search parameters: `q` (words or a tender ID), `status` (all, open, awarded, closed, cancelled), `state`, `source`,
 `category` (each can repeat), `min_value`, `max_value` (rupees), `published_from`, `published_to` (YYYY-MM-DD),
@@ -235,6 +245,25 @@ To add a design:
    ```
 
 The design skill is impeccable (`npx skills add pbakaus/impeccable`; `skills-lock.json` lists the installed skills).
+
+## Bidders and warning signs
+
+- `app/static/bidder.html` shows the record of a firm (`?name=`) or a buyer (`?org=`, with `source` and `unit` for one office), or finds a firm. The tender drawer of design A links the winner and the bidders to it.
+- `etl/bidders.py` fills the tables once a day (from `etl/sync.py`, after `refresh_words`); run it by hand with `python etl/bidders.py`:
+  - `op.winner_keys`: each winner name of `op.tenders` and its name key;
+  - `op.buyer_winner`: awards of one firm at one buyer. A buyer is (portal, organisation, first office of the chain);
+  - `op.bidders` and `op.buyers`: totals per firm and per buyer;
+  - `op.bid_names`: the bidder ids of `eprocure.bid_index` with their name keys;
+  - `op.cobids`: pairs of bidder ids that bid on the same tender at least 10 times on one portal (tenders with 2 to 20 bids). It is rebuilt only when the bid index changes (about 5 minutes).
+- **Name matching.** `name_key()` in `etl/bidders.py` drops case, spaces, punctuation, a leading "M/s" and trailing company forms (Pvt, Ltd, Limited, LLP). There is no PAN or GSTIN in the bid records, so one firm can have several keys, and two firms can share one. The pages say so.
+- **The signs** (rules in `app/bidders.py`, tests in `tests/test_bidders.py`). Each is an indicator with its numbers, never a finding:
+  - one bid: the award had one bid;
+  - far below the estimate: the award is more than 30% below the estimate (Department of Expenditure order of 9 Nov 2026);
+  - above the estimate: the award is more than 25% above the estimate;
+  - repeat winner: one firm won 40% or more of a buyer's awards (at least 10 awards);
+  - frequent co-bidders: two bidders of the tender bid together on 10 or more tenders.
+  - An award 10 times above or below the estimate gives no sign: it is most likely a unit error on the portal.
+  - GeM gives the L1 offer, so GeM rows count as "L1 offers", never as awards, and get no repeat-winner sign.
 
 ## AI help
 

@@ -15,6 +15,8 @@ import time
 import psycopg
 from psycopg import sql
 
+import bidders   # etl/bidders.py: bidder and buyer tables
+
 HUB = os.environ.get("HUB_DSN", "host=127.0.0.1 dbname=scrape_hub")
 GEM = os.environ.get("GEM_DSN", "host=127.0.0.1 dbname=gem")
 WS = os.environ.get("DATABASE_URL", "host=127.0.0.1 dbname=ws_trideep")
@@ -300,6 +302,8 @@ def main():
             ws.execute("ANALYZE op.tenders")
             refresh_sources(ws, full=True)
             refresh_words(ws)
+            bidders.build(hub, ws)
+            bidders.build_cobids(hub, ws)
             return
         prepare(ws, with_indexes=True)
         state_day = None
@@ -313,6 +317,8 @@ def main():
             refresh_sources(ws, full=daily)
             if daily:
                 refresh_words(ws)
+                bidders.build(hub, ws)
+                bidders.build_cobids(hub, ws)   # only when bid_index changed
             if not a.loop:
                 return
             time.sleep(a.loop)

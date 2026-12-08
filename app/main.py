@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from psycopg import sql
 
-from app import ai
+from app import ai, bidders
 from app.db import OPTS, TTL, gem, hub, ws  # noqa: F401 (OPTS, pools: used by modules and tests through main)
 
 @asynccontextmanager
@@ -260,6 +260,7 @@ def tender(response: Response, source: str, tender_id: str):
                    WHERE tender_id = %s AND eval_kind = 'financial'
                    ORDER BY nullif(regexp_replace(bid_rank, '\\D', '', 'g'), '')::int NULLS LAST, s_no""",
                 (int(tender_id),)).fetchall()]
+    row["signs"] = bidders.signs_for(row)   # warning signs (app/bidders.py)
     return TENDERS.put((source, tender_id), row)
 
 
@@ -355,7 +356,7 @@ def health():
 
 
 # Routes of the other modules (each defines `router`) go here, before the static files take every other path.
-for _m in ():
+for _m in (bidders,):
     app.include_router(_m.router)
 
 app.mount("/", StaticFiles(directory=pathlib.Path(__file__).parent / "static", html=True), name="static")

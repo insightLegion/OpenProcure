@@ -48,6 +48,33 @@ CREATE TABLE IF NOT EXISTS op.sync_log (
   at timestamptz DEFAULT now(), source text, mode text, rows bigint, seconds numeric
 );
 
+-- Bidders and buyers, for profiles and warning signs. Refilled once a day by etl/bidders.py (build, build_cobids).
+-- A firm is a name key (etl/bidders.py name_key): records are matched by name, not by PAN or GSTIN.
+CREATE TABLE IF NOT EXISTS op.winner_keys (name text PRIMARY KEY, key text NOT NULL);   -- op.tenders.winner -> key
+CREATE INDEX IF NOT EXISTS winner_keys_key ON op.winner_keys (key);
+-- awards of one firm at one buyer; a buyer is (portal, organisation, first office of the chain). GeM rows: L1 offers.
+CREATE TABLE IF NOT EXISTS op.buyer_winner (
+  source text, org text, unit text, key text, awards int, value numeric, single_bid int, low_bid int, high_bid int,
+  first_on date, last_on date, name text
+);
+CREATE INDEX IF NOT EXISTS buyer_winner_key ON op.buyer_winner (key);
+CREATE INDEX IF NOT EXISTS buyer_winner_buyer ON op.buyer_winner (org, source, unit);
+CREATE TABLE IF NOT EXISTS op.bidders (
+  key text PRIMARY KEY, name text, wins int, value numeric, single_bid int, low_bid int, high_bid int,
+  first_on date, last_on date, buyers int, states text[], gem_l1 int, gem_value numeric
+);
+CREATE INDEX IF NOT EXISTS bidders_key_trgm ON op.bidders USING gin (key gin_trgm_ops);
+CREATE TABLE IF NOT EXISTS op.buyers (
+  source text, org text, unit text, awards int, value numeric, single_bid int, low_bid int, high_bid int, winners int
+);
+CREATE INDEX IF NOT EXISTS buyers_buyer ON op.buyers (org, source, unit);
+-- bid_index bidder ids (scrape_hub eprocure.bidders) with their name keys, and pairs of ids that often bid together
+CREATE TABLE IF NOT EXISTS op.bid_names (bidder_id int PRIMARY KEY, name text, key text);
+CREATE INDEX IF NOT EXISTS bid_names_key ON op.bid_names (key);
+CREATE TABLE IF NOT EXISTS op.cobids (a int, b int, n int, a_won int, b_won int);   -- a < b; n tenders together
+CREATE INDEX IF NOT EXISTS cobids_a ON op.cobids (a);
+CREATE INDEX IF NOT EXISTS cobids_b ON op.cobids (b);
+
 -- Portal text values -> typed values; NULL when the form is unexpected, so one odd record cannot stop a batch.
 CREATE OR REPLACE FUNCTION op.ts(t text) RETURNS timestamp LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN
@@ -75,3 +102,4 @@ CREATE INDEX IF NOT EXISTS tenders_award ON op.tenders (award_value DESC NULLS L
 CREATE INDEX IF NOT EXISTS tenders_scraped ON op.tenders (scraped_at DESC);
 CREATE INDEX IF NOT EXISTS tenders_winner_trgm ON op.tenders USING gin (lower(winner) gin_trgm_ops) WHERE winner IS NOT NULL;
 CREATE INDEX IF NOT EXISTS tenders_gem_ref ON op.tenders (ref_no) WHERE source = 'gem';
+CREATE INDEX IF NOT EXISTS tenders_winner ON op.tenders (winner) WHERE winner IS NOT NULL;   -- bidder profiles
