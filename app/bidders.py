@@ -214,11 +214,11 @@ def buyer(response: Response, org: str = Query(..., min_length=2, max_length=300
     ck = ("buyer", org, source, unit)
     if (hit := CACHE.get(ck)) is not None:
         return hit
-    where, p = "org = %s", [org]
+    where, p = "org = left(%s, 200)", [org]   # stored org and unit are capped at 200 (etl/bidders.py btree limit)
     if source:
         where += " AND source = %s"; p.append(source)
     if unit is not None:
-        where += " AND unit = %s"; p.append(unit)
+        where += " AND unit = left(%s, 200)"; p.append(unit)
     with ws.connection() as c:
         tot = c.execute(f"""SELECT coalesce(sum(awards), 0) AS awards, sum(value) AS value, coalesce(sum(single_bid), 0) AS single_bid,
                               coalesce(sum(low_bid), 0) AS low_bid, coalesce(sum(high_bid), 0) AS high_bid, count(*) AS units
