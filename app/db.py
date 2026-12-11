@@ -16,11 +16,11 @@ def cap(n: int) -> int:
 # Read-only sessions with a time limit: the API can never write, and one slow query cannot hold a connection.
 # work_mem: a search sorts up to 10,000 matches in memory (see search); the default 4 MB spills that to disk.
 OPTS = "-c default_transaction_read_only=on -c statement_timeout=15000 -c work_mem=32MB"
-ws = ConnectionPool(os.environ.get("DATABASE_URL", "host=127.0.0.1 dbname=ws_trideep"), min_size=1, max_size=cap(3),   # the role may hold 10 connections in all: 3+2+2 here, 2 for the sync, 1 spare
+ws = ConnectionPool(os.environ.get("DATABASE_URL", "host=127.0.0.1 dbname=ws_trideep"), min_size=1, max_size=cap(2),   # the role may hold 10 in all: 2+1+1 here, 2 for the sync; 4 kept free so two other sessions can hold 2 each
                     kwargs={"options": OPTS, "row_factory": dict_row, "autocommit": True}, open=False)
-hub = ConnectionPool(os.environ.get("HUB_DSN", "host=127.0.0.1 dbname=scrape_hub"), min_size=0, max_size=cap(2),
+hub = ConnectionPool(os.environ.get("HUB_DSN", "host=127.0.0.1 dbname=scrape_hub"), min_size=0, max_size=cap(1),
                      kwargs={"options": OPTS, "row_factory": dict_row, "autocommit": True}, open=False)
-gem = ConnectionPool(os.environ.get("GEM_DSN", "host=127.0.0.1 dbname=gem"), min_size=0, max_size=cap(2),
+gem = ConnectionPool(os.environ.get("GEM_DSN", "host=127.0.0.1 dbname=gem"), min_size=0, max_size=cap(1),
                      kwargs={"options": OPTS, "row_factory": dict_row, "autocommit": True}, open=False)
 
 

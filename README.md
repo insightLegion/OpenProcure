@@ -484,7 +484,7 @@ Pages read on 8 Dec 2026.
 - **Rate limits** are in the memory of one process and use the client address. Behind a proxy, read the `X-Forwarded-For` of the proxy, and keep the counts in Postgres or Redis.
 - **Bounces and complaints**: the email providers can call a webhook. It is not built. Turn off an alert when its address bounces.
 - **The time window** is by `scraped_at`. A record that reaches `op.tenders` after a newer one was sent is missed. A `synced_at` column, set by the sync, fixes this.
-- **Connections**: the alert routes have one more (write) connection. The web server can now hold 8 (3 + 2 + 2 + 1) and the sync 2, so no connection of the 10 is spare.
+- **Connections**: the web pools were cut (2 + 1 + 1) so that parallel work on the box keeps a reserve. The alert routes still open one transient write connection. Web peak is 5, the sync 2, so 3 to 4 of the 10 stay free.
 
 ## Steps for a new collaborator
 
@@ -507,9 +507,8 @@ Pages read on 8 Dec 2026.
 - **No secrets in the repository.** The repository is public. Passwords come from `~/.pgpass`, and the AI key from `~/.config/openprocure/ai.env`.
 - **No records in the repository.** Only code. The Pages sample is the one exception, and it is published with `pages.sh` to `gh-pages` only.
 - **No names of private persons in public places.** The Pages sample and the AI prompts have no winner names.
-- **Ten database connections in all.** The role may hold only 10 Postgres connections. The web server uses 8 (pools 3 + 2 + 2, and 1 write connection for alerts), and the sync uses 2. Stop `op-web` before a full build or any other big job.
 - **No names of private persons in public places.** The Pages sample and the AI prompts have no winner names. The open data (OCDS routes, bulk files, MCP) has winner and bidder names as the portals publish them: the owner allowed this on 8 Dec 2026 (normal open-contracting practice).
-- **Ten database connections in all.** The role may hold only 10 Postgres connections. The web server uses 7 (pools 3 + 2 + 2), and the sync uses 2. Stop `op-web` before a full build or any other big job.
+- **Ten database connections in all.** The role may hold only 10 Postgres connections. OpenProcure now uses at most 7: the web pools are 2 + 1 + 1, the alert write connection is 1 (opened only for a write), and the sync uses 2. So 3 to 4 stay free. Any other session on this box (for example a scraper family) must hold **at most 2** connections, open them one at a time, and close them at once. Do not run a third heavy session, and stop `op-web` and the sync before a full build or any other big job.
 - **Read-only on shared data.** `scrape_hub` and `gem` are read-only. Write only to your workspace database.
 - **Scrapers.** Use third-party sites passively: no captcha, login or OTP bypass. Do not start GePNIC scrapers without the data owner.
 - **Git.**
